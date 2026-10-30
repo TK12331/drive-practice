@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0; Drive Practice additions by TK12331.
+name: Bug report / 问题反馈
+description: Report a reproducible problem with controls, geometry, rendering or setup.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment / 环境
+      description: OS, browser/version, graphics acceleration, input device, and commit/version.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction / 复现
+      description: Include vehicle, scene, spatial conditions, camera and control modes.
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior / 预期与实际表现
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshot, clip or relevant error / 截图、录屏或报错
+      description: Remove private information before posting.

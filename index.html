@@ -1,155 +1,183 @@
+<!-- Modified for Drive Practice by TK12331; derived from DRIVE PRACTICE. SPDX-License-Identifier: Apache-2.0. See NOTICE. -->
 <!doctype html>
-<html lang="ru">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#071014" />
-    <meta name="description" content="PARK / SHIFT — атмосферный 3D-симулятор парковки с разными автомобилями, условиями и режимами помощи." />
-    <meta property="og:title" content="PARK / SHIFT — 3D Parking Simulator" />
-    <meta property="og:description" content="Выбери машину, освой шесть сценариев и припаркуйся идеально — с подсказками или без." />
+    <meta name="description" content="DRIVE PRACTICE — 轻量 3D 泊车训练：多车型、多场景，可开可关辅助线。" />
+    <meta property="og:title" content="DRIVE PRACTICE — 3D 泊车训练" />
+    <meta property="og:description" content="通过互动练习理解车辆控制与空间关系。" />
     <meta property="og:type" content="website" />
     <link rel="icon" href="./favicon.svg" />
-    <title>PARK / SHIFT — 3D Parking Simulator</title>
+    <title>DRIVE PRACTICE — 3D 泊车训练</title>
   </head>
   <body>
     <div id="app">
-      <canvas id="game-canvas" aria-label="Трёхмерная сцена парковочного симулятора"></canvas>
+      <canvas id="game-canvas" data-i18n-attr="aria-label:chrome.canvas" aria-label="三维泊车训练场景"></canvas>
       <div id="rain-layer" aria-hidden="true"></div>
 
-      <header class="brand" aria-label="PARK SHIFT">
-        <span class="brand-mark">P/</span>
-        <span>PARK <b>SHIFT</b></span>
+      <header class="brand" aria-label="Drive Practice">
+        <span class="brand-mark">D/</span>
+        <span>DRIVE <b>PRACTICE</b></span>
       </header>
 
-      <button id="sound-toggle" class="icon-button sound-toggle" aria-label="Включить или выключить звук" title="Звук">♪</button>
+      <button id="settings-button" class="icon-button settings-button" data-i18n-attr="aria-label:settings.title;title:settings.title" aria-label="设置">⚙</button>
+      <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+        <div class="settings-heading"><div><small>DRIVE PRACTICE</small><h2 id="settings-title" data-i18n="settings.title">设置</h2></div><button id="settings-close" class="icon-button" data-i18n-attr="aria-label:settings.close" aria-label="关闭设置">×</button></div>
+        <div class="settings-section session-actions"><button id="settings-restart" class="setting-action" data-i18n="pause.restart">重新开始</button><button id="settings-garage" class="setting-action" data-i18n="pause.garage">返回车库</button></div>
+        <div class="settings-fields">
+        <label class="quality-switch"><span data-i18n="garage.space">空间条件</span><select id="settings-space-condition" aria-label="空间条件" data-i18n-attr="aria-label:garage.space"><option value="normal" data-i18n="garage.normalSpace">正常空间</option><option value="narrow" data-i18n="garage.narrowSpace">窄车位 / 短车位</option><option value="restricted" data-i18n="garage.restrictedSpace">通道受限 / 前后紧凑</option></select></label>
+        <div id="space-reset-confirm" class="space-reset-confirm" hidden role="group" aria-label="确认重置位置"><p data-i18n="settings.spaceReset">切换空间条件会重置车辆位置和方向盘，是否继续？</p><div><button id="space-reset-cancel" class="setting-action" data-i18n="settings.cancel">取消</button><button id="space-reset-apply" class="setting-action" data-i18n="settings.confirmReset">确认并重置</button></div></div>
+        <label class="quality-switch"><span data-i18n="driving.mode">驾驶操作</span>
+          <select id="drive-mode" data-i18n-attr="aria-label:driving.mode" aria-label="驾驶操作">
+            <option value="direct" data-i18n="driving.direct">前后控制</option>
+            <option value="pedals" data-i18n="driving.pedals">独立踏板</option>
+          </select>
+        </label>
+        <label class="quality-switch"><span data-i18n="wheel.mode">转向方式</span>
+          <select id="steering-mode" class="wheel-mode" data-i18n-attr="aria-label:wheel.mode" aria-label="转向方式">
+            <option value="orbit" data-i18n="wheel.orbit">圆周转盘</option>
+            <option value="gesture" data-i18n="wheel.gesture">隐藏光标画圈 · 试验</option>
+            <option value="classic" data-i18n="wheel.classic">键盘 A/D · 松开即回正</option>
+          </select>
+        </label>
+        <label class="quality-switch"><span data-i18n="hud.camera">视角</span>
+          <select id="camera-mode" data-i18n-attr="aria-label:hud.camera" aria-label="视角">
+            <option value="0" data-i18n="settings.chase">跟车</option><option value="4" data-i18n="settings.leftView">左侧视角</option><option value="5" data-i18n="settings.rightView">右侧视角</option><option value="1" data-i18n="settings.top">俯视</option><option value="3" data-i18n="settings.cockpit">主驾</option>
+          </select>
+        </label>
+        <label class="quality-switch"><span data-i18n="settings.driverSide">驾驶座位置</span><select id="driver-side" data-i18n-attr="aria-label:settings.driverSide" aria-label="驾驶座位置"><option value="left" data-i18n="settings.driverLeft">左侧（左舵）</option><option value="right" data-i18n="settings.driverRight">右侧（右舵）</option></select></label>
+        <label class="lang-switch"><span data-i18n="chrome.language">语言</span>
+          <select id="language-select" data-i18n-attr="aria-label:chrome.language" aria-label="语言">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="quality-switch"><span data-i18n="chrome.quality">画质</span>
+          <select id="render-quality" data-i18n-attr="aria-label:chrome.quality" aria-label="画质">
+            <option value="balanced" data-i18n="chrome.qualityBalanced">流畅</option>
+            <option value="high" data-i18n="chrome.qualityHigh">精细</option>
+          </select>
+        </label>
+        </div>
+        <div class="settings-section"><h3 data-i18n="settings.observation">观察辅助</h3>
+          <label class="settings-check"><span data-i18n="settings.mirrors">左右后视镜</span><input id="mirrors-toggle" type="checkbox" checked /></label>
+          <label class="settings-check"><span data-i18n="settings.overview">俯视对照小窗</span><input id="overview-toggle" type="checkbox" /></label>
+          <label class="quality-switch"><span data-i18n="settings.mirrorAngle">镜面角度</span><select id="mirror-angle" data-i18n-attr="aria-label:settings.mirrorAngle" aria-label="镜面角度"><option value="13" data-i18n="settings.mirrorNormal">常用 · 后方与后轮</option><option value="17" data-i18n="settings.mirrorParking">倒库 · 稍向下</option></select></label>
+          <label class="settings-check"><span data-i18n="settings.rearCamera">中央倒车影像</span><input id="rear-camera-toggle" type="checkbox" /></label>
+          <label class="settings-check"><span data-i18n="settings.radar">倒车雷达提醒</span><input id="radar-toggle" type="checkbox" checked /></label>
+          <div class="settings-check"><span data-i18n="hud.help">辅助</span><button id="hint-button" class="setting-action active" data-i18n-attr="aria-label:hud.helpToggle" aria-label="开关辅助"><span data-i18n="settings.guides">轨迹与目标提示</span></button></div>
+          <div class="settings-check"><span data-i18n="chrome.sound">声音</span><button id="sound-toggle" class="setting-action" data-i18n-attr="aria-label:chrome.soundToggle" aria-label="开关声音">♪</button></div>
+        </div>
+        <div class="settings-section"><h3 data-i18n="settings.controls">操作与说明</h3><p class="controls-note"></p><p class="settings-note" data-i18n="settings.help">点击方向盘或按 X 接管或松手，Z 回正。打开设置时自动暂停。</p><details class="training-help"><summary data-i18n="settings.wheelHelp">方向盘说明</summary><p id="wheel-range"></p><div class="wheel-gauge-key"><span data-i18n-html="wheel.outerRing"></span><span data-i18n-html="wheel.innerRing"></span></div><p id="wheel-status" class="wheel-status" role="status"></p><p id="wheel-hint" class="wheel-hint"></p><p><span data-i18n="wheel.roadWheel">前轮</span> <b id="road-angle"></b></p></details><button id="wheel-center" class="setting-action" data-i18n="wheel.center">回正 Z</button><details class="training-help"><summary data-i18n="settings.mirrorHelpTitle">后视镜说明</summary><p data-i18n="settings.mirrorHelp"></p></details><p class="settings-note" data-i18n="settings.practiceHelp"></p></div>
+      </dialog>
 
-      <main id="garage-screen" class="screen garage-screen active" aria-label="Гараж">
+      <main id="garage-screen" class="screen garage-screen active" data-i18n-attr="aria-label:garage.screen" aria-label="车库">
         <section class="hero-copy">
-          <p class="eyebrow">URBAN DRIVING ACADEMY</p>
-          <h1>Точное движение.<br /><em>Чистая парковка.</em></h1>
-          <p class="hero-description">Шесть заданий, три характера и один свободный слот. От спокойной учебной площадки до тесного паркинга под дождём.</p>
-          <div class="garage-stats" aria-label="Особенности игры">
-            <span><b>06</b> сценариев</span>
-            <span><b>03</b> автомобиля</span>
-            <span><b>∞</b> попыток</span>
+          <p class="eyebrow" data-i18n="garage.eyebrow">URBAN DRIVING ACADEMY</p>
+          <h1 data-i18n-html="garage.titleHtml">精准操控。<br /><em>干净入库。</em></h1>
+          <p class="hero-description" data-i18n="garage.description">六项挑战、三种车感，外加一片开阔练习位。从安静练习场，练到雨夜狭窄车库。</p>
+          <div class="garage-stats" data-i18n-attr="aria-label:garage.features" aria-label="游戏亮点">
+            <span><b>04</b> <span data-i18n="garage.scenarios">关卡</span></span>
+            <span><b>02</b> <span data-i18n="garage.cars">车型</span></span>
+            <span><b>∞</b> <span data-i18n="garage.attempts">次尝试</span></span>
           </div>
         </section>
 
-        <section class="setup-panel glass-panel" aria-label="Настройка заезда">
-          <div class="step-heading"><span>01</span><div><small>МАШИНА</small><h2 id="selected-car-name">Metro Mini</h2></div></div>
-          <div id="car-picker" class="option-strip car-picker" role="radiogroup" aria-label="Выбор автомобиля"></div>
+        <section class="setup-panel glass-panel" data-i18n-attr="aria-label:garage.setup" aria-label="开练设置">
+          <div class="step-heading"><span>01</span><div><small data-i18n="garage.carStep">车辆</small><h2 id="selected-car-name">Metro Mini</h2></div></div>
+          <div id="car-picker" class="option-strip car-picker" role="radiogroup" data-i18n-attr="aria-label:garage.pickCar" aria-label="选择车辆"></div>
           <div id="car-specs" class="car-specs"></div>
 
-          <div class="step-heading compact"><span>02</span><div><small>СЦЕНАРИЙ</small><h2 id="selected-level-name">Базовая разметка</h2></div></div>
-          <div id="level-picker" class="level-picker" role="radiogroup" aria-label="Выбор сценария"></div>
+          <div class="step-heading compact"><span>02</span><div><small data-i18n="garage.levelStep">关卡</small><h2 id="selected-level-name">基础标线</h2></div></div>
+          <div id="level-picker" class="level-picker" role="radiogroup" data-i18n-attr="aria-label:garage.pickLevel" aria-label="选择停车场景"></div>
+          <label class="space-condition"><span data-i18n="garage.space">空间条件</span><select id="space-condition" aria-label="空间条件" data-i18n-attr="aria-label:garage.space"><option value="normal" data-i18n="garage.normalSpace">正常空间</option><option value="narrow" data-i18n="garage.narrowSpace">窄车位 / 短车位</option><option value="restricted" data-i18n="garage.restrictedSpace">通道受限 / 前后紧凑</option></select></label>
+          <p id="scene-details" class="scene-details" aria-live="polite"></p>
 
-          <div class="mode-row">
-            <div>
-              <small>РЕЖИМ</small>
-              <strong id="assist-label">Учебный</strong>
-            </div>
-            <button id="assist-toggle" class="segmented" aria-pressed="true"><span>С подсказками</span><i></i></button>
-          </div>
-          <button id="start-button" class="primary-button"><span>Начать заезд</span><b>↗</b></button>
-          <p class="controls-note">WASD / стрелки · R передача · C камера · H подсказки</p>
+          <button id="start-button" class="primary-button"><span data-i18n="garage.start">开始练习</span><b>↗</b></button>
         </section>
       </main>
 
-      <section id="game-screen" class="screen game-screen" aria-label="Заезд">
-        <div id="cockpit-overlay" class="cockpit-overlay" aria-hidden="true">
-          <i class="cockpit-pillar cockpit-pillar-left"></i>
-          <i class="cockpit-pillar cockpit-pillar-right"></i>
-          <div class="cockpit-dashboard">
-            <span>PARK / SHIFT</span>
-            <i class="cockpit-wheel"></i>
-          </div>
-        </div>
+      <section id="game-screen" class="screen game-screen" data-i18n-attr="aria-label:hud.run" aria-label="练习中">
+        <nav id="shortcut-strip" class="shortcut-strip" aria-label="快捷键"></nav>
 
-        <div class="objective-card glass-panel">
-          <div class="objective-index" id="objective-index">01</div>
-          <div>
-            <small>ЗАДАЧА</small>
-            <strong id="objective-title">Займите выделенное место</strong>
-            <p id="objective-hint">Двигайтесь плавно и остановитесь внутри контура.</p>
-          </div>
-        </div>
+        <div id="left-mirror" class="side-mirror side-mirror-left" role="group" data-i18n-attr="aria-label:settings.leftMirror" aria-label="左后视镜" aria-hidden="true"><div class="mirror-caption"><span data-i18n="settings.leftMirror">左后视镜</span></div></div>
+        <div id="right-mirror" class="side-mirror side-mirror-right" role="group" data-i18n-attr="aria-label:settings.rightMirror" aria-label="右后视镜" aria-hidden="true"><div class="mirror-caption"><span data-i18n="settings.rightMirror">右后视镜</span></div></div>
 
-        <div class="run-stats glass-panel">
-          <div><small>ВРЕМЯ</small><strong id="timer">00:00.0</strong></div>
-          <div><small>ШТРАФ</small><strong id="penalty">0</strong></div>
-          <button id="pause-button" class="icon-button" aria-label="Пауза">Ⅱ</button>
-        </div>
-
-        <div id="rear-view-monitor" class="rear-view-monitor" role="img" aria-label="Камера заднего вида" aria-hidden="true">
-          <span><b>R</b> ЗАДНИЙ ВИД</span>
+        <div id="rear-view-monitor" class="rear-view-monitor" role="img" data-i18n-attr="aria-label:hud.rearView" aria-label="倒车影像" aria-hidden="true">
+          <span><b>R</b> <span data-i18n="hud.rearViewText">倒车影像</span></span>
           <i>● LIVE</i>
         </div>
 
-        <div id="sensor-banner" class="sensor-banner glass-panel" role="status">
-          <span id="sensor-icon">◒</span><div><small>ПАРКТРОНИК</small><strong id="sensor-text">Свободно</strong></div>
+        <div id="sensor-banner" class="sensor-banner glass-panel" role="status" aria-hidden="true">
+          <span id="sensor-icon">◒</span><div><small data-i18n="hud.sensor">倒车雷达</small><strong id="sensor-text">畅通</strong></div>
         </div>
 
-        <div class="dashboard glass-panel" aria-label="Панель приборов">
-          <div class="gear-stack" aria-label="Передача"><button data-gear="1" class="active" aria-label="Передача D, вперёд">D</button><button data-gear="-1" aria-label="Передача R, назад">R</button></div>
-          <div class="speedometer"><strong id="speed">0</strong><small>КМ/Ч</small></div>
-          <div class="steering-meter"><small>РУЛЬ</small><div><i id="steering-indicator"></i></div></div>
-          <div class="park-progress"><small>ТОЧНОСТЬ</small><strong id="accuracy">—</strong></div>
+        <div class="dashboard glass-panel" data-i18n-attr="aria-label:hud.dash" aria-label="仪表">
+          <div class="gear-stack" data-i18n-attr="aria-label:hud.gear" aria-label="挡位"><button data-gear="1" class="active" data-i18n-attr="aria-label:hud.gearD" aria-label="D 挡，前进">D</button><button data-gear="-1" data-i18n-attr="aria-label:hud.gearR" aria-label="R 挡，倒车">R</button></div>
+          <div class="speedometer"><strong id="speed">0</strong><small data-i18n="hud.speedUnit">公里/时</small></div>
+          <div class="steering-meter"><small data-i18n="hud.steering">方向盘</small><div><i id="steering-indicator"></i></div></div>
         </div>
 
-        <div class="game-actions">
-          <button id="camera-button" class="hud-button" aria-label="Сменить камеру"><span>⌖</span><small>КАМЕРА</small></button>
-          <button id="hint-button" class="hud-button active" aria-label="Переключить подсказки"><span>◇</span><small>ПОМОЩЬ</small></button>
+
+        <div id="overview-monitor" class="overview-monitor" role="group" data-i18n-attr="aria-label:settings.overview" aria-label="俯视对照小窗" aria-hidden="true">
+          <div class="overview-caption"><span data-i18n="settings.overview">俯视对照小窗</span><button id="overview-close" data-i18n-attr="aria-label:settings.overviewClose" aria-label="关闭俯视小窗">×</button></div>
+          <span class="overview-direction" data-i18n="settings.overviewDirection">↑ 车头方向</span>
         </div>
+
+        <section id="wheel-panel" class="wheel-panel" data-i18n-attr="aria-label:wheel.panel" aria-label="方向盘控制">
+          <div class="wheel-stage">
+            <button id="steering-wheel" class="steering-wheel" aria-label="方向盘，点击接管" aria-pressed="false">
+              <span id="wheel-rotor" class="wheel-rotor" aria-hidden="true">
+                <i class="wheel-marker"></i><i class="wheel-spoke left"></i><i class="wheel-spoke right"></i><i class="wheel-spoke bottom"></i><i class="wheel-hub"></i>
+              </span>
+              <span id="wheel-capture-label" class="wheel-capture-label">点击接管</span>
+            </button>
+            <svg id="wheel-gauge" class="wheel-gauge" viewBox="0 0 240 240" role="img" aria-label="方向盘已回正，外环第一圈，内环额外零点四圈">
+              <circle class="gauge-track" cx="120" cy="120" r="108" />
+              <path class="gauge-track gauge-track-second" d="M120 24 A96 96 0 0 1 176.43 197.67 M120 24 A96 96 0 0 0 63.57 197.67" />
+              <g class="gauge-quarter-ticks">
+                <path d="M120 8 V16 M224 120 H232 M120 224 V232 M8 120 H16" />
+              </g>
+              <g id="wheel-gauge-sweep" class="gauge-sweep">
+                <circle id="wheel-gauge-first" cx="120" cy="120" r="108" pathLength="360" stroke-dasharray="0 360" transform="rotate(-90 120 120)" />
+                <circle id="wheel-gauge-second" cx="120" cy="120" r="96" pathLength="360" stroke-dasharray="0 360" transform="rotate(-90 120 120)" />
+              </g>
+              <circle class="gauge-limit-dot" cx="176.43" cy="197.67" r="2" />
+              <circle class="gauge-limit-dot" cx="63.57" cy="197.67" r="2" />
+              <path class="gauge-zero" d="M120 5 L116 0 H124 Z" />
+              <g id="wheel-orbit-cursor" class="wheel-orbit-cursor" aria-hidden="true">
+                <circle class="cursor-halo" cx="120" cy="39" r="9" />
+                <circle class="cursor-dot" cx="120" cy="39" r="3" />
+              </g>
+            </svg>
+          </div>
+          <div class="wheel-readouts"><strong id="wheel-angle">已回正</strong></div>
+        </section>
 
         <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-        <div id="mobile-controls" class="mobile-controls" aria-label="Сенсорное управление">
+        <div id="mobile-controls" class="mobile-controls" data-i18n-attr="aria-label:mobile.controls" aria-label="触控操作">
           <div class="steer-controls">
-            <button data-control="left" aria-label="Повернуть налево">←</button>
-            <button data-control="right" aria-label="Повернуть направо">→</button>
+            <button data-control="left" data-i18n-attr="aria-label:mobile.left" aria-label="向左打方向">←</button>
+            <button data-control="right" data-i18n-attr="aria-label:mobile.right" aria-label="向右打方向">→</button>
           </div>
           <div class="pedal-controls">
-            <button data-control="brake" class="brake" aria-label="Тормоз"><span></span><small>ТОРМОЗ</small></button>
-            <button data-control="throttle" class="throttle" aria-label="Газ"><span></span><small>ГАЗ</small></button>
+            <button data-control="handbrake" class="brake" data-i18n-attr="aria-label:mobile.brake" aria-label="急刹"><span></span><small data-i18n="mobile.brake">急刹</small></button>
+            <button data-control="reverse" class="brake" data-i18n-attr="aria-label:mobile.reverse" aria-label="倒车"><span></span><small data-i18n="mobile.reverse">倒车</small></button>
+            <button data-control="forward" class="throttle" data-i18n-attr="aria-label:mobile.forward" aria-label="前进"><span></span><small data-i18n="mobile.forward">前进</small></button>
           </div>
-          <div class="mobile-gear-control" role="group" aria-label="Выбор передачи">
-            <button data-gear="1" class="active" aria-label="Передача D, вперёд"><strong>D</strong><small>ВПЕРЁД</small></button>
-            <button data-gear="-1" aria-label="Передача R, задний ход"><strong>R</strong><small>НАЗАД</small></button>
+          <div class="mobile-gear-control" role="group" data-i18n-attr="aria-label:mobile.gearPick" aria-label="选择挡位">
+            <button data-gear="1" class="active" data-i18n-attr="aria-label:hud.gearD" aria-label="D 挡，前进"><strong>D</strong><small data-i18n="mobile.forward">前进</small></button>
+            <button data-gear="-1" data-i18n-attr="aria-label:hud.gearR" aria-label="R 挡，倒车"><strong>R</strong><small data-i18n="mobile.reverse">倒车</small></button>
           </div>
         </div>
       </section>
 
-      <section id="pause-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-        <div class="modal-card glass-panel">
-          <p class="eyebrow">ЗАЕЗД ПРИОСТАНОВЛЕН</p>
-          <h2 id="pause-title">Пауза</h2>
-          <div class="key-grid"><span><kbd>W S</kbd> газ / тормоз</span><span><kbd>A D</kbd> поворот</span><span><kbd>R</kbd> передача</span><span><kbd>C</kbd> камера</span></div>
-          <button id="resume-button" class="primary-button"><span>Продолжить</span><b>→</b></button>
-          <button id="restart-button" class="secondary-button">Начать заново</button>
-          <button id="garage-button" class="text-button">Вернуться в гараж</button>
-        </div>
-      </section>
 
-      <section id="result-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
-        <div class="modal-card result-card glass-panel">
-          <p id="result-eyebrow" class="eyebrow">ПАРКОВКА ЗАВЕРШЕНА</p>
-          <h2 id="result-title">Чистая работа.</h2>
-          <div id="result-stars" class="stars" aria-label="Результат: три звезды">★ ★ ★</div>
-          <strong id="result-score" class="result-score">920</strong>
-          <small class="score-label">ИТОГОВЫЙ СЧЁТ</small>
-          <div class="result-metrics">
-            <div><small>ТОЧНОСТЬ</small><strong id="result-accuracy">96%</strong></div>
-            <div><small>ВРЕМЯ</small><strong id="result-time">0:42</strong></div>
-            <div><small>КОНТАКТЫ</small><strong id="result-hits">0</strong></div>
-          </div>
-          <p id="best-badge" class="best-badge">НОВЫЙ ЛИЧНЫЙ РЕКОРД</p>
-          <button id="next-button" class="primary-button"><span>Следующий сценарий</span><b>→</b></button>
-          <button id="retry-button" class="secondary-button">Повторить заезд</button>
-          <button id="result-garage-button" class="text-button">В гараж</button>
-        </div>
-      </section>
 
-      <div class="rotate-device" role="status">Поверните телефон горизонтально — так парковаться удобнее <b>↻</b></div>
+      <div class="rotate-device" role="status" data-i18n-html="rotate">横过来更好练 · 推荐横屏 <b>↻</b></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 TK12331 for Drive Practice modifications and additions.
+ * Derived from PARK / SHIFT by Andrew Manuilov; see LICENSE and NOTICE. */
+.wheel-panel {
+  position: absolute; left: max(24px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom));
+  --wheel-color: var(--accent);
+  width: 284px; padding: 16px 18px 13px; border-radius: 20px; pointer-events: auto; user-select: none;
+  font-family: "Manrope", "Microsoft YaHei", system-ui, sans-serif;
+}
+.wheel-heading { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.wheel-heading strong { font-size: 12px; font-weight: 700; }
+.wheel-heading span { font-size: 9px; color: var(--muted); }
+.wheel-mode { display: block; width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: #142327; font: inherit; font-size: 11px; }
+.wheel-stage { position: relative; width: 224px; height: 224px; margin: 15px auto 7px; }
+.steering-wheel { position: absolute; inset: 0; padding: 0; background: transparent; border-radius: 50%; touch-action: none; cursor: grab; }
+.steering-wheel:disabled { cursor: default; }
+.wheel-rotor { display: block; position: absolute; inset: 30px; border: 13px solid #435357; border-radius: 50%; box-shadow: inset 0 0 0 2px #718086, 0 0 0 2px #1e2e32, 0 8px 16px #0005; background: radial-gradient(circle, #0b1517b3, transparent 66%); pointer-events: none; }
+.wheel-marker { position: absolute; width: 12px; height: 15px; top: -14px; left: calc(50% - 6px); background: var(--accent); border-radius: 2px; box-shadow: 0 0 12px #b9f34a33; }
+.wheel-spoke { position: absolute; top: calc(50% - 8px); height: 16px; width: 50%; background: linear-gradient(#617175, #3e5055); border: 1px solid #81909366; }
+.wheel-spoke.left { left: 0; transform: rotate(16deg); transform-origin: right; }
+.wheel-spoke.right { right: 0; transform: rotate(-16deg); transform-origin: left; }
+.wheel-spoke.bottom { width: 16px; height: 50%; left: calc(50% - 8px); top: 50%; background: linear-gradient(90deg, #617175, #3e5055); }
+.wheel-hub { position: absolute; width: 58px; height: 58px; top: calc(50% - 29px); left: calc(50% - 29px); border-radius: 50%; border: 1px solid #748488; background: radial-gradient(circle at 35% 30%, #43575c, #1b2b30); }
+.wheel-hub::after { content: "D/"; position: absolute; inset: 0; display: grid; place-items: center; color: #d1dedc; font-size: 17px; font-style: normal; font-weight: 800; }
+.wheel-capture-label { position: absolute; left: 0; right: 0; bottom: 62px; font-size: 9px; color: #d1dedc; pointer-events: none; }
+.wheel-gauge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.gauge-track { fill: none; stroke: #b4d5d515; stroke-width: 6; }
+.gauge-track-second { stroke-width: 5; }
+.gauge-quarter-ticks path { fill: none; stroke: #c9dfdf4d; stroke-width: 1; }
+.gauge-sweep { fill: none; stroke: var(--wheel-color); stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--wheel-color) 50%, transparent)); }
+#wheel-gauge-second { stroke-width: 6; }
+.gauge-limit-dot { fill: #d5dfd74d; }
+.gauge-zero { fill: #d9e9e2; }
+.wheel-orbit-cursor { opacity: 0; }
+.cursor-halo { fill: #071014a6; stroke: #fff; stroke-width: 1.5; filter: drop-shadow(0 0 5px #fff8); }
+.cursor-dot { fill: #fff; }
+.wheel-panel.snapped .wheel-orbit-cursor { opacity: 1; }
+.wheel-panel[data-direction="left"] { --wheel-color: var(--cyan); }
+.wheel-panel.at-limit { --wheel-color: var(--warning); }
+.wheel-gauge-key { display: flex; justify-content: center; gap: 18px; color: var(--muted); font-size: 9px; margin-bottom: 13px; }
+.wheel-gauge-key b { color: #d1dedc; font-weight: 500; }
+.wheel-panel.at-limit .gauge-limit-dot { fill: var(--warning); }
+.wheel-readouts { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.wheel-readouts strong { font-size: 14px; color: var(--accent); }
+.wheel-readouts span { font-size: 10px; color: var(--muted); }
+.wheel-readouts b { color: var(--text); font-weight: 600; }
+.wheel-status { min-height: 18px; margin: 10px 0 0; font-size: 10px; color: var(--muted); }
+.wheel-footer { display: flex; gap: 8px; align-items: center; margin-top: 7px; border-top: 1px solid var(--line); padding-top: 10px; }
+.wheel-hint { flex: 1; white-space: pre-line; color: var(--muted); font-size: 9px; line-height: 1.8; }
+.wheel-center { padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #ffffff09; color: var(--text); font-size: 10px; }
+.wheel-center:disabled { opacity: .35; }
+.wheel-panel.captured { border-color: #b9f34a88; }
+.wheel-panel.captured .steering-wheel { cursor: crosshair; }
+.wheel-panel.captured .wheel-status { color: var(--accent); }
+.wheel-panel.at-limit .wheel-readouts strong { color: var(--warning); }
+.wheel-panel ~ .toast { bottom: 125px; }
+@media (max-height: 760px) and (min-width: 701px) {
+  .wheel-panel { width: 250px; padding: 12px 15px 10px; bottom: 16px; left: 16px; }
+  .wheel-stage { width: 180px; height: 180px; margin-top: 11px; margin-bottom: 7px; }
+  .wheel-rotor { border-width: 11px; inset: 24px; }
+  .wheel-marker { top: -12px; height: 13px; }
+  .wheel-capture-label { bottom: 48px; }
+  .wheel-gauge-key { margin-bottom: 10px; }
+  .wheel-status { margin-top: 6px; }
+}
+@media (max-width: 700px), (hover: none) and (pointer: coarse) {
+  .wheel-panel { display: none; }
+}

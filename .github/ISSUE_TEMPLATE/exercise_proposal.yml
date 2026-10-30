@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0; Drive Practice additions by TK12331.
+name: Exercise or improvement / 训练与改进建议
+description: Propose a practical learning objective or improve an existing exercise.
+title: "[Idea] "
+body:
+  - type: textarea
+    id: skill
+    attributes:
+      label: Skill or problem / 要练习的能力或解决的问题
+      description: What should the learner understand or judge better?
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Scenario / 场景
+      description: Describe layout, input, observation cues and useful feedback.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: References and validation / 参考与验证
+      description: Link sources, explain assumptions and describe how to evaluate the result.

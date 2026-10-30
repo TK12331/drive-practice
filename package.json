@@ -1,6 +1,6 @@
 {
-  "name": "park-shift",
-  "version": "1.0.0",
+  "name": "drive-practice",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,9 +8,15 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc && vite build",
+    "check": "tsc --noEmit",
+    "test:unit": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:steering": "npm run test:unit",
+    "sync:notices": "node scripts/sync-notices.mjs",
+    "prebuild": "npm run sync:notices",
+    "build": "npm run check && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "npm run build"
+    "check:repo": "node scripts/check-repo.mjs",
+    "test": "npm run test:unit && npm run check:repo && npm run build"
   },
   "dependencies": {
     "three": "0.179.1"
@@ -20,5 +26,16 @@
     "typescript": "5.9.3",
     "vite": "7.3.7"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "description": "Browser-based interactive driving practice",
+  "author": "TK12331",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TK12331/drive-practice.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TK12331/drive-practice/issues"
+  },
+  "homepage": "https://github.com/TK12331/drive-practice#readme",
+  "x-modification-notice": "Modified for Drive Practice by TK12331; derived from PARK / SHIFT by Andrew Manuilov. See NOTICE."
 }

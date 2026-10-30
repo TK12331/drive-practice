@@ -1,7 +1,21 @@
+Drive Practice
+
+Copyright (c) 2026 TK12331 for the Drive Practice modifications and additions.
+Independently maintained derivative project: https://github.com/TK12331/drive-practice
+
+Upstream attribution:
 park-shift
 
 Original work by Andrew Manuilov (GitHub: andreashxc).
 Original project (public edition): https://github.com/andreashxc/park-shift-game
 Original project code is licensed under the Apache License, Version 2.0.
-See LICENSE, AUTHORS.md and THIRD_PARTY_NOTICES.md.
+See LICENSE for the license terms and the repository documentation for modification details.
 Third-party components and assets retain their separate licenses.
+
+Drive Practice modifications include practice-oriented steering and controls,
+vehicle geometry, parking layouts, mirrors, observation views, rendering/resource
+management, English/Chinese documentation, and repository maintenance tooling.
+
+Three.js is licensed under MIT. Manrope is licensed under SIL OFL 1.1.
+Their full notices are retained in third_party/licenses/ and public/licenses/;
+the font license is also retained in public/assets/fonts/Manrope-OFL.txt.

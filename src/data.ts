@@ -1,258 +1,95 @@
-export type CarId = "hatch" | "sedan" | "suv";
+/* SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 TK12331 for Drive Practice modifications and additions.
+ * Derived from PARK / SHIFT by Andrew Manuilov; see LICENSE and NOTICE. */
+import type { CarClassId } from "./i18n";
 
+export type CarId = "sedan" | "suv";
 export interface CarConfig {
-  id: CarId;
-  name: string;
-  className: string;
-  color: number;
-  length: number;
-  width: number;
-  height: number;
-  wheelbase: number;
-  maxSpeed: number;
-  maxReverse: number;
-  acceleration: number;
-  brake: number;
+  id: CarId; name: string; classKey: CarClassId; color: number;
+  length: number; width: number; height: number; wheelbase: number;
+  maxSpeed: number; maxReverse: number; acceleration: number; brake: number;
+  /** Equivalent bicycle-model angle; individual front wheels use Ackermann geometry. */
   maxSteer: number;
-  handling: number;
-  sizeRating: number;
-  difficulty: number;
 }
 
-export type ObstacleKind = "car" | "wall" | "pillar" | "planter" | "barrier";
+// Representative training configurations, not calibrated to a branded production car.
+export const CARS: CarConfig[] = [
+  { id: "sedan", name: "Sedan", classKey: "sedan", color: 0x8fb8c4,
+    length: 4.65, width: 1.8, height: 1.45, wheelbase: 2.7,
+    maxSpeed: 7, maxReverse: 3, acceleration: 3.4, brake: 7.7, maxSteer: 33 },
+  { id: "suv", name: "SUV", classKey: "crossover", color: 0xadae86,
+    length: 4.95, width: 1.96, height: 1.8, wheelbase: 2.9,
+    maxSpeed: 7, maxReverse: 3, acceleration: 3.4, brake: 7.7, maxSteer: 29 },
+];
 
+export type ObstacleKind = "car" | "wall" | "pillar" | "planter" | "barrier" | "curb";
 export interface ObstacleConfig {
-  x: number;
-  z: number;
-  width: number;
-  length: number;
-  height?: number;
-  rotation?: number;
-  kind: ObstacleKind;
-  color?: number;
+  x: number; z: number; width: number; length: number; height?: number;
+  rotation?: number; kind: ObstacleKind; color?: number;
 }
-
-export interface ParkingZone {
-  x: number;
-  z: number;
-  width: number;
-  length: number;
-  rotation: number;
-}
-
+export interface ParkingZone { x: number; z: number; width: number; length: number; rotation: number }
+export type SceneId = "training" | "parallel" | "angled" | "garage";
+export type SpaceCondition = "normal" | "narrow" | "restricted";
 export interface LevelConfig {
-  id: string;
-  name: string;
-  shortName: string;
-  description: string;
-  objective: string;
-  hint: string;
-  difficulty: "Легко" | "Средне" | "Сложно" | "Экзамен";
-  conditionLabel: string;
+  id: SceneId;
+  space: SpaceCondition;
   spawn: { x: number; z: number; heading: number };
   zone: ParkingZone;
+  bays: ParkingZone[];
   obstacles: ObstacleConfig[];
-  parTime: number;
-  timeLimit: number;
+  aisleWidth: number;
   worldSize: number;
+  garage?: boolean;
   night?: boolean;
   rain?: boolean;
-  garage?: boolean;
 }
 
-export const CARS: CarConfig[] = [
-  {
-    id: "hatch",
-    name: "Metro Mini",
-    className: "ХЭТЧБЕК",
-    color: 0xb9f34a,
-    length: 4,
-    width: 1.74,
-    height: 1.48,
-    wheelbase: 2.45,
-    maxSpeed: 9,
-    maxReverse: 4.2,
-    acceleration: 4.4,
-    brake: 8.2,
-    maxSteer: 35,
-    handling: 5,
-    sizeRating: 2,
-    difficulty: 1,
-  },
-  {
-    id: "sedan",
-    name: "Aero S",
-    className: "СЕДАН",
-    color: 0x55d8e7,
-    length: 4.72,
-    width: 1.84,
-    height: 1.42,
-    wheelbase: 2.76,
-    maxSpeed: 10,
-    maxReverse: 4,
-    acceleration: 3.9,
-    brake: 7.7,
-    maxSteer: 32,
-    handling: 4,
-    sizeRating: 3,
-    difficulty: 2,
-  },
-  {
-    id: "suv",
-    name: "Atlas X",
-    className: "КРОССОВЕР",
-    color: 0xffb547,
-    length: 4.95,
-    width: 1.96,
-    height: 1.78,
-    wheelbase: 2.86,
-    maxSpeed: 8.2,
-    maxReverse: 3.5,
-    acceleration: 3.45,
-    brake: 7.1,
-    maxSteer: 29,
-    handling: 3,
-    sizeRating: 5,
-    difficulty: 4,
-  },
-];
+const COLORS = [0x647d8a, 0xd1d1c4, 0x984d45, 0x4a555a, 0xb0a08a, 0x475b4c];
 
-const parkedCar = (x: number, z: number, rotation = 0, color?: number): ObstacleConfig => ({
-  x,
-  z,
-  width: 1.9,
-  length: 4.7,
-  height: 1.55,
-  rotation,
-  kind: "car",
-  color,
-});
+/** Markings, occupied bays, curbs and training constraints share a single layout. */
+export function createTrainingScene(id: SceneId, space: SpaceCondition = "normal"): LevelConfig {
+  const roadside = id === "parallel";
+  const angled = id === "angled";
+  const width = roadside ? (space === "narrow" ? 2.25 : 2.5) : space === "narrow" ? 2.35 : 2.7;
+  const length = roadside ? (space === "normal" ? 6.6 : space === "narrow" ? 6 : 5.7) : 5.5;
+  const aisleWidth = space === "restricted" ? (roadside ? 5.4 : 4.8) : roadside ? 7 : 7.2;
+  const rotation = roadside ? Math.PI / 2 : angled ? Math.PI / 4 : Math.PI;
+  const depth = roadside ? width : angled ? (length + width) / Math.SQRT2 : length;
+  const rowZ = aisleWidth / 2 + depth / 2;
+  const pitch = roadside ? length : angled ? width * Math.SQRT2 + .08 : width + (id === "garage" ? .5 : 0);
+  const bays: ParkingZone[] = [];
+  const obstacles: ObstacleConfig[] = [];
+  const zone: ParkingZone = { x: 0, z: rowZ, width, length, rotation };
+  const count = roadside ? 2 : 4;
+  for (const row of roadside ? [1] : [1, -1]) {
+    for (let i = -count; i <= count; i++) {
+      const bay = { x: i * pitch, z: row * rowZ, width, length,
+        rotation: row === 1 ? rotation : rotation + Math.PI };
+      bays.push(bay);
+      if (row === 1 && i === 0) continue;
+      // Leave a second empty bay in normal lots; constrained lots fill the opposite row.
+      if (!roadside && row === -1 && i === 0 && space !== "restricted") continue;
+      obstacles.push({ kind: "car", x: bay.x, z: bay.z, rotation: bay.rotation,
+        width: 1.8, length: 4.65, height: 1.45, color: COLORS[(i + count + (row === 1 ? 0 : 3)) % COLORS.length] });
+    }
+  }
+  const rowSpan = (2 * count + 1) * pitch + (angled ? length / Math.SQRT2 : 0);
+  const curbZ = rowZ + depth / 2 + .22;
+  for (const sign of [-1, 1]) {
+    const z = sign === -1 && roadside ? -aisleWidth / 2 - .22 : sign * curbZ;
+    obstacles.push({ kind: "curb", x: 0, z, width: roadside ? 44 : rowSpan + 1,
+      length: .28, height: .16 });
+  }
+  if (id === "garage") {
+    for (const row of [-1, 1]) for (const i of [-3, 0, 3]) {
+      obstacles.push({ kind: "pillar", x: (i + .5) * pitch, z: row * (rowZ + length / 2 - .25),
+        width: .42, length: .42, height: 3.4 });
+    }
+    obstacles.push({ kind: "wall", x: 0, z: curbZ + .6, width: rowSpan + 2, length: .25, height: 3.5 });
+  }
+  return { id, space, zone, bays, obstacles, aisleWidth, worldSize: 48, garage: id === "garage",
+    spawn: roadside ? { x: length, z: aisleWidth / 2 - 1.6, heading: Math.PI / 2 }
+      : { x: -7, z: aisleWidth / 2 - 1.65, heading: Math.PI / 2 } };
+}
 
-const pillar = (x: number, z: number): ObstacleConfig => ({
-  x,
-  z,
-  width: 0.8,
-  length: 0.8,
-  height: 3.4,
-  kind: "pillar",
-});
-
-export const LEVELS: LevelConfig[] = [
-  {
-    id: "training",
-    name: "Базовая разметка",
-    shortName: "Учебная площадка",
-    description: "Прямая парковка на открытой площадке",
-    objective: "Займите выделенное место",
-    hint: "Подъезжайте по центру, выровняйте руль и полностью остановитесь.",
-    difficulty: "Легко",
-    conditionLabel: "ДЕНЬ · СУХО",
-    spawn: { x: -7, z: -10, heading: 0 },
-    zone: { x: 6, z: 7, width: 3.2, length: 6.3, rotation: 0 },
-    obstacles: [parkedCar(-7, 7, 0, 0x8b95a2), parkedCar(-3.5, 7, 0, 0x49566f), parkedCar(10, 7, 0, 0xb15d4e)],
-    parTime: 38,
-    timeLimit: 120,
-    worldSize: 32,
-  },
-  {
-    id: "between-cars",
-    name: "Точный слот",
-    shortName: "Между машинами",
-    description: "Узкое место требует аккуратного захода",
-    objective: "Встаньте между автомобилями",
-    hint: "Возьмите шире перед поворотом и следите за боковыми датчиками.",
-    difficulty: "Средне",
-    conditionLabel: "ДЕНЬ · ПЛОТНО",
-    spawn: { x: -10, z: -8, heading: 0.18 },
-    zone: { x: 2, z: 8, width: 2.85, length: 5.8, rotation: 0 },
-    obstacles: [parkedCar(-1.2, 8, 0, 0x52606d), parkedCar(5.2, 8, 0, 0xd4d8d9), parkedCar(9, 8, 0, 0x8f4b42), parkedCar(-7, 8, 0, 0x35495b)],
-    parTime: 48,
-    timeLimit: 125,
-    worldSize: 34,
-  },
-  {
-    id: "reverse-bay",
-    name: "Задний ход",
-    shortName: "Узкий бокс",
-    description: "Заезд кормой между ограничителями",
-    objective: "Припаркуйтесь задним ходом",
-    hint: "Проедьте чуть дальше места, включите R и смотрите в верхнюю камеру.",
-    difficulty: "Средне",
-    conditionLabel: "ЗАКАТ · БАРЬЕРЫ",
-    spawn: { x: -7, z: -7, heading: 0 },
-    zone: { x: 7, z: 8, width: 3, length: 5.9, rotation: Math.PI },
-    obstacles: [
-      parkedCar(3.7, 8, 0, 0x9a3c43), parkedCar(10.3, 8, 0, 0x35485e),
-      { x: 2, z: 12, width: 20, length: .45, height: .55, kind: "barrier" },
-      { x: 5.25, z: 5.3, width: .25, length: .25, height: .3, kind: "barrier" },
-      { x: 8.75, z: 5.3, width: .25, length: .25, height: .3, kind: "barrier" },
-    ],
-    parTime: 58,
-    timeLimit: 135,
-    worldSize: 34,
-  },
-  {
-    id: "parallel",
-    name: "У бордюра",
-    shortName: "Параллельная",
-    description: "Классическая городская парковка",
-    objective: "Встаньте параллельно бордюру",
-    hint: "Сравняйте заднюю ось с соседней машиной, затем плавно сдавайте назад.",
-    difficulty: "Сложно",
-    conditionLabel: "ГОРОД · ВЕЧЕР",
-    spawn: { x: -10, z: -7, heading: Math.PI / 2 },
-    zone: { x: 4, z: 7.5, width: 2.9, length: 6.6, rotation: Math.PI / 2 },
-    obstacles: [
-      parkedCar(-1.9, 7.5, Math.PI / 2, 0xd8dad4), parkedCar(10, 7.5, Math.PI / 2, 0x566877),
-      { x: 0, z: 10.4, width: 30, length: .55, height: .3, kind: "wall" },
-      { x: -10, z: 11.8, width: 3.5, length: 2.2, height: .7, kind: "planter" },
-    ],
-    parTime: 72,
-    timeLimit: 150,
-    worldSize: 36,
-  },
-  {
-    id: "garage",
-    name: "Уровень −2",
-    shortName: "Тесный паркинг",
-    description: "Колонны, бетон и минимум пространства",
-    objective: "Найдите место между колоннами",
-    hint: "Двигайтесь медленно: колонны находятся в слепых зонах.",
-    difficulty: "Сложно",
-    conditionLabel: "ПАРКИНГ · СУМРАК",
-    spawn: { x: -10, z: -9, heading: .1 },
-    zone: { x: 6, z: 8, width: 3, length: 5.9, rotation: 0 },
-    obstacles: [
-      pillar(-9, -1), pillar(-3, -1), pillar(3, -1), pillar(9, -1),
-      pillar(-9, 12), pillar(-3, 12), pillar(3, 12), pillar(9, 12),
-      parkedCar(-6, 8, 0, 0x304659), parkedCar(-2, 8, 0, 0xa7acaa), parkedCar(10, 8, 0, 0x485c49),
-      { x: 0, z: 14.5, width: 31, length: .7, height: 2, kind: "wall" },
-    ],
-    parTime: 78,
-    timeLimit: 165,
-    worldSize: 34,
-    garage: true,
-  },
-  {
-    id: "night-rain",
-    name: "После дождя",
-    shortName: "Ночная смена",
-    description: "Мокрый асфальт и плохая видимость",
-    objective: "Пройдите ночной экзамен",
-    hint: "Тормозной путь увеличен. Ориентируйтесь по разметке и фарам.",
-    difficulty: "Экзамен",
-    conditionLabel: "НОЧЬ · ДОЖДЬ",
-    spawn: { x: -9, z: -10, heading: 0 },
-    zone: { x: 7.2, z: 8, width: 2.95, length: 5.9, rotation: 0 },
-    obstacles: [
-      parkedCar(-8.5, 8, 0, 0x5a323b), parkedCar(-5, 8, 0, 0x384b58), parkedCar(3.8, 8, 0, 0x9c9f96), parkedCar(10.5, 8, 0, 0x3d4c35),
-      { x: -12, z: 1, width: 3, length: 3, height: .8, kind: "planter" },
-      { x: 12, z: -1, width: 3, length: 3, height: .8, kind: "planter" },
-    ],
-    parTime: 88,
-    timeLimit: 175,
-    worldSize: 36,
-    night: true,
-    rain: true,
-  },
-];
+export const LEVELS = (["training", "parallel", "angled", "garage"] as const).map(id => createTrainingScene(id));

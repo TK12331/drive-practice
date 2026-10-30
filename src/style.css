@@ -1,5 +1,8 @@
-@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("/assets/fonts/manrope-latin-variable.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("/assets/fonts/manrope-cyrillic-variable.woff2") format("woff2"); unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+/* SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 TK12331 for Drive Practice modifications and additions.
+ * Derived from PARK / SHIFT by Andrew Manuilov; see LICENSE and NOTICE. */
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("../public/assets/fonts/manrope-latin-variable.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("../public/assets/fonts/manrope-cyrillic-variable.woff2") format("woff2"); unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
 
 :root {
   color-scheme: dark;
@@ -36,6 +39,13 @@ body {
 }
 
 button, input { font: inherit; }
+
+.chrome-switches { position: fixed; z-index: 40; right: 82px; top: 25px; display: flex; align-items: center; gap: 10px; color: var(--muted); font: 11px system-ui, sans-serif; }
+.lang-switch, .quality-switch { display: flex; align-items: center; gap: 7px; }
+.lang-switch select, .quality-switch select { background: #132126; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; color: var(--text); font: inherit; }
+.render-balanced .glass-panel, .render-balanced .hud-button, .render-balanced .icon-button { backdrop-filter: none; }
+.render-balanced .glass-panel { background: rgba(8,18,23,.91); }
+.render-balanced #rain-layer { display: none; }
 
 button {
   color: inherit;
@@ -321,28 +331,6 @@ small { color: var(--muted); font-size: 8px; font-weight: 800; letter-spacing: .
 .rear-view-monitor > i { right:9px; color:#ff8a8f; font-size:6px; }
 .rear-view-monitor.visible + .sensor-banner { top:calc(max(72px, calc(env(safe-area-inset-top) + 54px)) + 155px); }
 
-.cockpit-overlay {
-  position:absolute;
-  z-index:1;
-  inset:0;
-  overflow:hidden;
-  opacity:0;
-  visibility:hidden;
-  transition:opacity .28s ease, visibility .28s;
-  pointer-events:none;
-}
-.cockpit-overlay.visible { opacity:1; visibility:visible; }
-.cockpit-pillar { position:absolute; top:-5%; bottom:13%; width:clamp(54px, 6vw, 94px); background:linear-gradient(90deg,#080d0f,#1b2527 55%,#05090a); filter:drop-shadow(0 8px 18px rgba(0,0,0,.5)); }
-.cockpit-pillar-left { left:-1%; clip-path:polygon(0 0, 54% 0, 100% 100%, 24% 100%); }
-.cockpit-pillar-right { right:-1%; clip-path:polygon(46% 0, 100% 0, 76% 100%, 0 100%); }
-.cockpit-dashboard { position:absolute; left:8%; right:8%; bottom:-10vh; height:clamp(150px, 25vh, 245px); border-radius:48% 48% 0 0 / 38% 38% 0 0; background:linear-gradient(180deg,#202a2b 0,#0b1113 45%,#05090a 100%); border-top:2px solid rgba(199,225,221,.16); box-shadow:0 -18px 45px rgba(0,0,0,.48), inset 0 12px 25px rgba(255,255,255,.025); }
-.cockpit-dashboard::before { content:""; position:absolute; left:11%; right:11%; top:17%; height:26%; border-radius:50%; background:linear-gradient(180deg,#070c0e,#111a1c); border:1px solid rgba(219,244,242,.08); }
-.cockpit-dashboard > span { position:absolute; left:50%; top:23%; transform:translateX(-50%); color:rgba(185,243,74,.5); font-size:7px; font-weight:800; letter-spacing:.18em; }
-.cockpit-wheel { position:absolute; left:24%; top:7%; width:clamp(86px, 10vw, 138px); aspect-ratio:1; border:10px solid #0b1012; border-radius:50%; box-shadow:0 8px 18px rgba(0,0,0,.65), inset 0 0 0 2px rgba(210,229,227,.08); }
-.cockpit-wheel::before, .cockpit-wheel::after { content:""; position:absolute; left:50%; top:50%; background:#11191b; transform:translate(-50%,-50%); }
-.cockpit-wheel::before { width:72%; height:10px; border-radius:8px; }
-.cockpit-wheel::after { width:31%; aspect-ratio:1; border-radius:50%; border:1px solid rgba(219,244,242,.1); }
-
 .sensor-banner { position:absolute; left:50%; top:83px; transform:translate(-50%, -10px); display:flex; align-items:center; gap:10px; padding:9px 13px; border-radius:12px; opacity:0; transition:.25s; }
 .sensor-banner.visible { opacity:1; transform:translate(-50%, 0); }
 .sensor-banner > span { color:var(--cyan); font-size:20px; }
@@ -355,6 +343,7 @@ small { color: var(--muted); font-size: 8px; font-weight: 800; letter-spacing: .
 .gear-stack { display:flex; gap:3px; padding:3px; border-radius:9px; background:rgba(255,255,255,.04); }
 .gear-stack button { width:30px; height:30px; border-radius:7px; background:transparent; color:var(--muted); font-size:10px; font-weight:800; }
 .gear-stack button.active { background:var(--accent); color:#1b270d; }
+.gear-stack button:disabled { cursor:default; opacity:1; }
 .speedometer { display:flex; align-items:baseline; gap:5px; min-width:64px; }
 .speedometer strong { font-size:28px; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.06em; }
 .speedometer small { font-size:6px; }
@@ -431,6 +420,7 @@ kbd { display:inline-block; min-width:39px; color:var(--text); font-family:inher
   .pedal-controls button { width:62px; border-radius:20px; color:var(--text); background:rgba(7,17,21,.68); border:1px solid var(--line); backdrop-filter:blur(12px); touch-action:none; }
   .pedal-controls button.brake { height:72px; }
   .pedal-controls button.throttle { height:96px; border-color:rgba(185,243,74,.3); }
+  .pedal-controls button[data-control="handbrake"] { position:absolute; right:0; bottom:105px; height:52px; }
   .pedal-controls span { display:block; width:25px; height:5px; margin:0 auto 9px; border-radius:4px; background:var(--muted); }
   .pedal-controls .throttle span { background:var(--accent); }
   .pedal-controls small { font-size:6px; }
@@ -440,6 +430,7 @@ kbd { display:inline-block; min-width:39px; color:var(--text); font-family:inher
   .mobile-gear-control button small { font-size:5px; letter-spacing:.08em; }
   .mobile-gear-control button.active { color:#172208; background:var(--accent); border-color:rgba(255,255,255,.2); }
   .mobile-gear-control button.active small { color:#26360d; }
+  .drive-direct .mobile-gear-control { display:none; }
   .mobile-controls button.pressed { transform:scale(.96); background:rgba(185,243,74,.18); border-color:rgba(185,243,74,.5); }
   .objective-card { top:max(70px, calc(env(safe-area-inset-top) + 52px)); width:min(285px,38vw); }
   .objective-card p { display:none; }
@@ -447,10 +438,6 @@ kbd { display:inline-block; min-width:39px; color:var(--text); font-family:inher
   .rear-view-monitor { top:max(142px, calc(env(safe-area-inset-top) + 124px)); width:min(230px,31vw); border-width:2px; border-radius:11px 11px 17px 17px; }
   .rear-view-monitor.visible + .sensor-banner { top:auto; }
   .rear-view-monitor > span, .rear-view-monitor > i { top:5px; padding:3px 5px; font-size:5px; }
-  .cockpit-pillar { bottom:20%; width:clamp(38px,5.5vw,58px); }
-  .cockpit-dashboard { left:7%; right:7%; bottom:-72px; height:142px; }
-  .cockpit-dashboard > span { font-size:5px; }
-  .cockpit-wheel { left:24%; top:7%; width:72px; border-width:7px; }
   .sensor-banner { top:auto; bottom:96px; }
   .sensor-banner.visible ~ .toast { bottom:max(158px, calc(env(safe-area-inset-bottom) + 148px)); }
   .rear-view-monitor.visible ~ .toast { left:25%; }
@@ -479,6 +466,7 @@ kbd { display:inline-block; min-width:39px; color:var(--text); font-family:inher
   .setup-panel { max-height:none; padding:20px; margin-bottom:20px; }
   .brand { top:18px; left:18px; }
   .sound-toggle { top:16px; right:17px; }
+  .chrome-switches { top:16px; right:58px; gap:8px; flex-wrap:wrap; justify-content:flex-end; max-width:calc(100vw - 140px); }
   .objective-card { left:12px; top:66px; width:calc(100vw - 88px); padding:12px; }
   .objective-card .objective-index { width:32px; height:32px; }
   .run-stats { top:66px; right:12px; padding:7px; }
@@ -500,11 +488,6 @@ kbd { display:inline-block; min-width:39px; color:var(--text); font-family:inher
 
 @media (orientation: portrait) and (hover: none) and (pointer: coarse) {
   .cockpit-pillar { bottom:17%; width:32px; opacity:.88; }
-  .cockpit-dashboard { left:4%; right:4%; bottom:-68px; height:118px; border-radius:46% 46% 0 0 / 32% 32% 0 0; }
-  .cockpit-dashboard::before { top:19%; height:21%; }
-  .cockpit-dashboard > span { top:25%; font-size:4px; }
-  .cockpit-wheel { left:17%; top:13%; width:56px; border-width:6px; }
-  .cockpit-wheel::before { height:7px; }
   .rotate-device.visible { display:block; bottom:max(246px, calc(env(safe-area-inset-bottom) + 236px)); }
 }
 
