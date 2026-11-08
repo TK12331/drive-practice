@@ -10,7 +10,7 @@ Watched a parking tutorial but still unsure when to turn or straighten the wheel
 
 Drive Practice gives you a place to **watch a demonstration, take the wheel, change viewpoints, and try again from the same position**. Start with reverse bay parking and parallel parking. See how each steering input changes the car's position, and build a feel for its width, rear-wheel path, and the space its front end needs when turning.
 
-![Parking practice with side mirrors, an interactive steering wheel, and an overhead inset](docs/images/readme-practice.jpg)
+![Parking practice with side mirrors, an interactive steering wheel, and an overhead inset](docs/images/readme-practice-en.jpg)
 
 ## What you can practice
 
@@ -24,7 +24,7 @@ Drive Practice gives you a place to **watch a demonstration, take the wheel, cha
 
 Practice **reverse bay parking and curbside parallel parking**, from roomy spaces to narrow aisles and tight gaps. Parallel parking also offers a **Forward entry** variation: swing into the space going forward, then reverse to adjust.
 
-![Choose reverse bay or parallel parking and adjust the available space](docs/images/readme-scenes.jpg)
+![Choose reverse bay or parallel parking and adjust the available space](docs/images/readme-scenes-en.jpg)
 
 ## Watch, understand, then try
 
@@ -32,13 +32,13 @@ Practice **reverse bay parking and curbside parallel parking**, from roomy space
 
 The parking guides break a complete maneuver into manageable steps. Animated diagrams explain **how to steer, where to look, and why the movement works**. Reference points and approximate distances appear directly on the diagram to help you judge positions.
 
-![Animated parking guide with reference points and step-by-step instructions](docs/images/readme-guide.jpg)
+![Animated parking guide with reference points and step-by-step instructions](docs/images/readme-guide-en.jpg)
 
 ### 3D demonstrations: see the same move from the driver's seat
 
 Watch the car perform the parking maneuver in the scene. Pause at a step you want to understand, then switch to the driver's seat or overhead view to inspect the front of the car, rear wheels, and nearby vehicles.
 
-![3D parking demonstration with pause, step controls, and different viewpoints](docs/images/readme-demo.jpg)
+![3D parking demonstration with pause, step controls, and different viewpoints](docs/images/readme-demo-en.jpg)
 
 ### Guided practice: take the wheel yourself
 
@@ -48,7 +48,7 @@ After watching, try the maneuver yourself with step prompts and a reference path
 
 Judge the front of the car from the **driver's seat**, watch the gap to the bay lines in the **side mirrors**, and check the whole car's position in the **overhead inset**. Compare these views to understand what a particular mirror view means for the car's actual position.
 
-![Driver's-seat view, side mirrors, and overhead inset showing the same vehicle position](docs/images/readme-cockpit.jpg)
+![Driver's-seat view, side mirrors, and overhead inset showing the same vehicle position](docs/images/readme-cockpit-en.jpg)
 
 ## Try different approaches from the same position
 
