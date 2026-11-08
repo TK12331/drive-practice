@@ -8,9 +8,9 @@
   font-family: "Manrope", "Microsoft YaHei", system-ui, sans-serif;
 }
 .wheel-heading { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
-.wheel-heading strong { font-size: 12px; font-weight: 700; }
-.wheel-heading span { font-size: 9px; color: var(--muted); }
-.wheel-mode { display: block; width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: #142327; font: inherit; font-size: 11px; }
+.wheel-heading strong { font-size: var(--font-label); font-weight: 700; }
+.wheel-heading span { font-size: var(--font-caption); color: var(--muted); }
+.wheel-mode { display: block; width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: #142327; font: inherit; font-size: var(--font-small); }
 .wheel-stage { position: relative; width: 224px; height: 224px; margin: 15px auto 7px; }
 .steering-wheel { position: absolute; inset: 0; padding: 0; background: transparent; border-radius: 50%; touch-action: none; cursor: grab; }
 .steering-wheel:disabled { cursor: default; }
@@ -21,8 +21,8 @@
 .wheel-spoke.right { right: 0; transform: rotate(-16deg); transform-origin: left; }
 .wheel-spoke.bottom { width: 16px; height: 50%; left: calc(50% - 8px); top: 50%; background: linear-gradient(90deg, #617175, #3e5055); }
 .wheel-hub { position: absolute; width: 58px; height: 58px; top: calc(50% - 29px); left: calc(50% - 29px); border-radius: 50%; border: 1px solid #748488; background: radial-gradient(circle at 35% 30%, #43575c, #1b2b30); }
-.wheel-hub::after { content: "D/"; position: absolute; inset: 0; display: grid; place-items: center; color: #d1dedc; font-size: 17px; font-style: normal; font-weight: 800; }
-.wheel-capture-label { position: absolute; left: 0; right: 0; bottom: 62px; font-size: 9px; color: #d1dedc; pointer-events: none; }
+.wheel-hub::after { content: "D/"; position: absolute; inset: 0; display: grid; place-items: center; color: #d1dedc; font-size: var(--font-section); font-style: normal; font-weight: 800; }
+.wheel-capture-label { position: absolute; left: 0; right: 0; bottom: 62px; font-size: var(--font-caption); color: #d1dedc; pointer-events: none; }
 .wheel-gauge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .gauge-track { fill: none; stroke: #b4d5d515; stroke-width: 6; }
 .gauge-track-second { stroke-width: 5; }
@@ -37,16 +37,16 @@
 .wheel-panel.snapped .wheel-orbit-cursor { opacity: 1; }
 .wheel-panel[data-direction="left"] { --wheel-color: var(--cyan); }
 .wheel-panel.at-limit { --wheel-color: var(--warning); }
-.wheel-gauge-key { display: flex; justify-content: center; gap: 18px; color: var(--muted); font-size: 9px; margin-bottom: 13px; }
+.wheel-gauge-key { display: flex; justify-content: center; gap: 18px; color: var(--muted); font-size: var(--font-caption); margin-bottom: 13px; }
 .wheel-gauge-key b { color: #d1dedc; font-weight: 500; }
 .wheel-panel.at-limit .gauge-limit-dot { fill: var(--warning); }
 .wheel-readouts { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
-.wheel-readouts strong { font-size: 14px; color: var(--accent); }
-.wheel-readouts span { font-size: 10px; color: var(--muted); }
+.wheel-readouts strong { font-size: var(--font-body); color: var(--accent); }
+.wheel-readouts span { font-size: var(--font-caption); color: var(--muted); }
 .wheel-readouts b { color: var(--text); font-weight: 600; }
-.wheel-status { min-height: 18px; margin: 10px 0 0; font-size: 10px; color: var(--muted); }
+.wheel-status { min-height: 18px; margin: 10px 0 0; font-size: var(--font-caption); color: var(--muted); }
 .wheel-footer { display: flex; gap: 8px; align-items: center; margin-top: 7px; border-top: 1px solid var(--line); padding-top: 10px; }
-.wheel-hint { flex: 1; white-space: pre-line; color: var(--muted); font-size: 9px; line-height: 1.8; }
+.wheel-hint { flex: 1; white-space: pre-line; color: var(--muted); font-size: var(--font-caption); line-height: 1.8; }
 .wheel-panel.captured { border-color: #b9f34a88; }
 .wheel-panel.captured .steering-wheel { cursor: crosshair; }
 .wheel-panel.captured .wheel-status { color: var(--accent); }

@@ -256,8 +256,8 @@ const zh: Messages = {
   },
   garage: {
     screen: "车库",
-    eyebrow: "驾驶与泊车练习",
-    titleHtml: "精准操控。<br /><em>干净入库。</em>",
+    eyebrow: "拟真驾驶与泊车练习",
+    titleHtml: "精准操控，<br /><em>精确入库。</em>",
     description: "从停车场到路边，在不同空间条件下练习倒车入库和侧方停车。",
     features: "游戏亮点",
     scenarios: "场景",
@@ -469,8 +469,8 @@ const en: Messages = {
   },
   garage: {
     screen: "Garage",
-    eyebrow: "URBAN DRIVING ACADEMY",
-    titleHtml: "Clean lines.<br /><em>Clean parking.</em>",
+    eyebrow: "SIMULATED DRIVING & PARKING PRACTICE",
+    titleHtml: "Precise control.<br /><em>Precise parking.</em>",
     description: "Practice reverse bay and parallel parking in different space conditions.",
     features: "Highlights",
     scenarios: "scenes",

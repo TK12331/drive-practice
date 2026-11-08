@@ -2,7 +2,7 @@
 name: Deploy Pages
 on:
   push:
-    branches: [main]
+    branches: [dev]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.ENABLE_PAGES == 'true')
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'workflow_dispatch' || vars.ENABLE_PAGES == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

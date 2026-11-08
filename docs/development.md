@@ -87,7 +87,9 @@
 
 ### 观察与界面约定
 
-- 声音自动启用，浏览器音频仍在用户交互后启动；移除声音开关及旧静音偏好。
+- 界面字号统一使用 `src/style.css` 中的 `--font-*` 层级：辅助标注 12～13 px、控件标签 14 px、正文 15～16 px、区块标题 20 px、步骤标题 24 px、弹窗标题 28 px。窄屏不缩小文字，使用换行、滚动和响应式布局容纳；SVG 图示标注按自身坐标与引线布局维护，不直接套用页面像素字号。
+
+- 不播放持续背景声或发动机声；保留倒车雷达、碰撞及短提示音，浏览器音频在用户交互后启动，无声音开关。
 
 - Q/E 分别切换左/右侧观察，再按当前侧对应键返回进入侧视角前的车后、俯视或主驾视角；左右互切不会覆盖该返回位置。主驾侧看眼点保持不变，展示精简的实际窗框和车门内饰；车外侧看保留原本的车身侧视角。Tab 只循环三种主视角，从侧视角按 Tab 则从记住的主视角继续循环。方向盘接管/松手使用 X。
 - Q/E 的进入、左右互切和再次按键返回均使用硬切，同时直接切换位置、朝向与 FOV，不播放相机移动动画；Tab 视角切换继续使用下述过渡。
@@ -153,7 +155,7 @@
 
 ## 仓库与来源
 
-Drive Practice 二开分支起于上游 `main` 的 `042cc6c`，保留上游历史；目标仓为 `TK12331/drive-practice`，[上游 PARK / SHIFT](https://github.com/andreashxc/park-shift-game) 另作来源。上游在线演示不含本地改造。CI 对推送和 PR 执行检查；Pages 工作流需要手动运行，或将仓库变量 `ENABLE_PAGES` 设为 `true` 后随 main 推送执行。部署状态以目标仓实际运行结果为准。
+Drive Practice 二开分支起于上游 `main` 的 `042cc6c`，保留上游历史；目标仓为 `TK12331/drive-practice`，默认分支为 `dev`，[上游 PARK / SHIFT](https://github.com/andreashxc/park-shift-game) 另作来源。上游在线演示不含本地改造。CI 对推送和 PR 执行检查；Pages 工作流需要手动运行，或将仓库变量 `ENABLE_PAGES` 设为 `true` 后随 dev 推送执行。部署状态以目标仓实际运行结果为准。
 
 使用 `npm run test:unit` 做快速算法测试、`npm run check` 检查 TypeScript、`npm run check:repo` 核对文档链接与声明；`npm test` 顺序执行单测、构建和仓库检查。`npm run sync:notices` 将根 LICENSE/NOTICE 同步到浏览器分发目录。改变依赖时同步锁文件与 `third_party/npm-license-inventory.json`，JSON 文件中的 `x-modification-notice` 保留改动声明。
 

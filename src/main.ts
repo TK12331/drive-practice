@@ -67,8 +67,6 @@ const defaultSave = (): SaveData => ({ version: 2, car: "sedan", level: "trainin
 
 class SoundSystem {
   private context?: AudioContext;
-  private engine?: OscillatorNode;
-  private engineGain?: GainNode;
   private lastSensorBeep = 0;
 
   ensure() {
@@ -78,20 +76,6 @@ class SoundSystem {
     }
     const AudioContextCtor = window.AudioContext;
     this.context = new AudioContextCtor();
-    this.engine = this.context.createOscillator();
-    this.engine.type = "sawtooth";
-    this.engineGain = this.context.createGain();
-    this.engineGain.gain.value = 0;
-    this.engine.connect(this.engineGain).connect(this.context.destination);
-    this.engine.start();
-  }
-
-  updateEngine(speed: number, driving: boolean) {
-    if (!this.context || !this.engine || !this.engineGain) return;
-    const now = this.context.currentTime;
-    const intensity = clamp(Math.abs(speed) / 9, 0, 1);
-    this.engine.frequency.setTargetAtTime(48 + intensity * 92, now, .08);
-    this.engineGain.gain.setTargetAtTime(!driving ? 0 : .018 + intensity * .022, now, .08);
   }
 
   tone(frequency: number, duration = .09, volume = .055, type: OscillatorType = "sine") {
@@ -1929,7 +1913,6 @@ class ParkingGame {
     this.ui.sensorText.textContent = collision ? m().settings.collision : Number.isFinite(distance)
       ? `${sensor.sensorRear} · ${distance.toFixed(1)} m` : "";
     if (this.rearAlert !== "hidden" && (this.assists || distance < 1.25)) this.sound.sensor(distance, now);
-    this.sound.updateEngine(state.speed, true);
   }
 
   private animateVehicle(delta: number) {

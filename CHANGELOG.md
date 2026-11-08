@@ -19,5 +19,7 @@ Dates and version headings are added when a release is actually published.
 - Support continuous practice without scores, countdowns or failure screens; consolidate settings.
 - Add English/Chinese text and documentation, contribution templates, notice checks and opt-in Pages deployment.
 - Refresh both READMEs with a practice-focused introduction and screenshots of guides, demonstrations and driving views.
+- Unify interface typography and enlarge small menu, settings, guide and driving labels for readability.
+- Remove continuous engine hum while retaining parking radar, collision and brief feedback sounds.
 
 For the original work, see the preserved upstream commits and [NOTICE](NOTICE).
