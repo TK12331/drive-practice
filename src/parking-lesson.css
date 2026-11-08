@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 TK12331 for Drive Practice modifications and additions.
+ * Derived from PARK / SHIFT by Andrew Manuilov; see LICENSE and NOTICE. */
+.lesson-entry { display:block; width:100%; margin-top:10px; padding:11px; border:1px solid #b9f34a55; border-radius:10px; background:#b9f34a0d; color:var(--accent); font-size:12px; }
+.lesson-dialog { width:min(1000px, calc(100vw - 36px)); max-height:calc(100dvh - 36px); padding:24px 28px; margin:auto; overflow:auto; border:1px solid #d9eef22a; border-radius:22px; background:#101e23; color:var(--text); box-shadow:0 24px 100px #0009; }
+.lesson-dialog::backdrop { background:#02090bd9; backdrop-filter:blur(5px); }
+.lesson-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:18px; }
+.lesson-header small { color:var(--accent); font-size:10px; letter-spacing:.16em; }
+.lesson-header h2 { font-size:27px; margin:5px 0; }
+.lesson-header p { margin:0; color:var(--muted); font-size:12px; }
+.lesson-close { width:38px; height:38px; border:1px solid var(--line); border-radius:10px; background:#ffffff08; font-size:24px; }
+.lesson-pickers { display:flex; flex-wrap:wrap; gap:12px 24px; margin:0 0 18px; }
+.lesson-scene-picker { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:12px; }
+.lesson-scene-picker select { padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:#1a2a30; color:var(--text); }
+.lesson-variant-toggle { display:flex; align-items:center; gap:9px; color:#edf5ee; font-size:13px; cursor:pointer; }
+.lesson-variant-toggle input { appearance:none; width:34px; height:20px; margin:0; border:1px solid #6f8686; border-radius:12px; background:#24373c; cursor:pointer; }
+.lesson-variant-toggle input::before { content:""; display:block; width:12px; height:12px; margin:3px; border-radius:50%; background:#d2dfdc; transition:transform .15s; }
+.lesson-variant-toggle input:checked { background:#b9f34a; border-color:#b9f34a; }
+.lesson-variant-toggle input:checked::before { transform:translateX(14px); background:#20321a; }
+.lesson-variant-toggle input:focus-visible { outline:2px solid #7ce9ee; outline-offset:3px; }
+.lesson-content { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr); gap:22px; }
+.lesson-visual { min-width:0; padding:13px; border:1px solid #d9eef21c; border-radius:14px; background:#0a171b; }
+.lesson-visual-title { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px 12px; margin-bottom:10px; color:#c5d9d7; font-size:13px; }
+.lesson-motion { color:#d1ff8b; font-size:12px; font-weight:650; white-space:nowrap; }
+.lesson-motion.is-reverse { color:#95eef5; }
+.lesson-map { display:block; width:100%; height:min(48vh, 400px); border-radius:9px; background:#283a3a; }
+.lesson-bay { fill:none; stroke:#b8c8c2; stroke-width:.045; }
+.lesson-target { fill:#b9f34a38; stroke:#b9f34a; stroke-width:.08; }
+.lesson-neighbor { fill:#72898a; stroke:#abc0bc; stroke-width:.05; }
+.lesson-neighbor-label { fill:#132322; font-size:.72px; font-weight:700; dominant-baseline:middle; pointer-events:none; }
+.lesson-path { fill:none; stroke:#55d8e7; stroke-width:.1; stroke-dasharray:.3 .24; opacity:0; }
+.lesson-path-forward { stroke:#b9f34a; }
+.lesson-path.current { opacity:1; stroke-width:.15; }
+.lesson-wheel-path { fill:none; stroke:#ffcb79; stroke-width:.12; stroke-dasharray:.18 .16; opacity:0; }
+.lesson-wheel-path.current { opacity:1; }
+.lesson-wheel { fill:#152828; stroke:#a8c2b6; stroke-width:.04; }
+.lesson-wheel.lesson-wheel-highlighted { fill:#ffcb79; stroke:#573a19; stroke-width:.06; }
+.lesson-car .lesson-map-mirror { fill:#c4e8e5; stroke:#213b33; stroke-width:.035; }
+.lesson-map-notes .lesson-map-pillar { fill:#213b33; stroke:#ffe3a6; stroke-width:.035; }
+.lesson-marker { fill:none; stroke:#f4ffaf; stroke-width:.14; }
+.lesson-measures path { fill:none; stroke:#ffd786; stroke-width:.08; }
+.lesson-measures .lesson-measure-extension { stroke-width:.045; stroke-dasharray:.16 .15; opacity:.7; }
+.lesson-measures text, .lesson-map-notes text { fill:#ffe9ad; font-size:.8px; font-weight:650; paint-order:stroke; stroke:#283a3a; stroke-width:.24px; stroke-linejoin:round; }
+.lesson-map-notes { pointer-events:none; }
+.lesson-map-notes path { fill:none; stroke:#ffe3a6; stroke-width:.065; stroke-dasharray:.15 .12; }
+.lesson-map-notes circle { fill:#283a3a; stroke:#ffe3a6; stroke-width:.1; }
+.lesson-map-notes .lesson-target-label { fill:#e5ffab; stroke-width:.12; font-size:.68px; }
+.lesson-map.is-setup .lesson-path:not(.current), .lesson-map.is-setup .lesson-wheel-path, .lesson-map.is-setup .lesson-marker { opacity:0; }
+.lesson-map.is-setup .lesson-wheel-highlighted { fill:#152828; stroke:#a8c2b6; }
+.lesson-map-notes .lesson-part-label { fill:#f2f8f5; font-size:.7px; font-weight:600; }
+.lesson-map-notes .lesson-label-leader { stroke:#e4eee9; stroke-width:.055; stroke-dasharray:none; }
+.lesson-map-notes .lesson-alignment { stroke:#ffe3a6; stroke-width:.075; }
+.lesson-side-gap path { stroke:#ffe9ad; stroke-width:.065; }
+.lesson-side-gap text { fill:#fff0bf; font-size:.8px; font-weight:700; }
+.lesson-map-notes .lesson-reference-edge { stroke:#fff0bf; stroke-width:.12; stroke-dasharray:none; }
+.lesson-map-notes .lesson-clearance { stroke:#fff0bf; stroke-width:.08; stroke-dasharray:none; }
+.lesson-car > rect:first-child { fill:#b9f34a; stroke:#13201b; stroke-width:.08; }
+.lesson-window { fill:#314c4a; }
+.lesson-nose { fill:none; stroke:#213b33; stroke-width:.1; }
+.lesson-legend { margin:10px 0 0; color:var(--muted); font-size:12px; line-height:1.6; }
+.lesson-timeline { display:flex; align-items:center; gap:12px; margin-top:12px; }
+.lesson-timeline button, .lesson-nav button, .lesson-confirm button { padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:#ffffff0c; white-space:nowrap; font-size:12px; }
+.lesson-progress { width:100%; accent-color:var(--accent); cursor:pointer; }
+.lesson-instructions { display:flex; flex-direction:column; padding:10px 0; }
+.lesson-counter { color:var(--accent); font-size:11px; letter-spacing:.12em; }
+.lesson-step-title { font-size:22px; margin:10px 0; }
+.lesson-action { margin:0 0 12px; color:#f1f7f4; font-size:15px; line-height:1.8; }
+.lesson-reference { margin:0 0 12px; padding:10px 12px; border-radius:8px; background:#d9b96b12; color:#e5d4a9; font-size:13px; line-height:1.75; }
+.lesson-reference[hidden] { display:none; }
+.lesson-detail { padding:12px 0; border-top:1px solid var(--line); }
+.lesson-detail b { color:#74d9db; font-size:12px; letter-spacing:.08em; }
+.lesson-detail p { margin:6px 0 0; color:#c3d1cf; font-size:14px; line-height:1.8; }
+.lesson-nav { display:flex; gap:8px; margin-top:auto; padding-top:12px; }
+.lesson-nav button:disabled, .lesson-start:disabled { opacity:.4; cursor:default; }
+.lesson-footer { display:flex; justify-content:space-between; gap:16px; align-items:center; border-top:1px solid var(--line); margin-top:18px; padding-top:16px; }
+.lesson-start { padding:11px 16px; border-radius:9px; background:var(--accent); color:#172112; font-size:12px; font-weight:700; }
+.lesson-footer-buttons { display:flex; flex-wrap:wrap; gap:8px; }
+.lesson-demo { padding:11px 16px; border:1px solid #55d8e766; border-radius:9px; background:#55d8e70c; color:#a3e7ea; font-size:12px; }
+.lesson-demo:disabled { opacity:.4; cursor:default; }
+.lesson-footer p { margin:7px 0 0; color:var(--muted); font-size:11px; line-height:1.5; }
+.lesson-confirm:not([hidden]) { display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:#d7e3df; font-size:11px; }
+.lesson-confirm-start { color:var(--accent); }
+.lesson-coach { position:absolute; z-index:8; top:76px; left:50%; transform:translateX(-50%); width:min(430px,calc(100vw - 32px)); padding:14px 16px; border:1px solid #b9f34a55; border-radius:13px; background:#0a191eea; box-shadow:0 8px 32px #0006; }
+.lesson-coach[hidden] { display:none; }
+.lesson-coach small { color:var(--accent); font-size:10px; }
+.lesson-coach strong { display:block; margin:5px 0; font-size:14px; }
+.lesson-coach p { margin:0; color:#c7d9d5; font-size:12px; line-height:1.6; }
+.lesson-coach-actions { display:flex; gap:8px; margin-top:9px; }
+.lesson-coach-actions button { padding:5px 9px; border:1px solid var(--line); border-radius:6px; background:#ffffff0c; font-size:11px; }
+.lesson-coach-actions button[hidden] { display:none; }
+#app.is-demo #settings-button, #app.is-demo #mobile-controls, #app.is-demo #game-lesson { display:none; }
+@media (max-width:700px) { .lesson-dialog { padding:18px; } .lesson-content { grid-template-columns:1fr; } .lesson-map { height:260px; } .lesson-footer { align-items:flex-start; flex-direction:column; } .lesson-coach { top:58px; } }

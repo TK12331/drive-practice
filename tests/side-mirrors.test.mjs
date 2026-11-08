@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { configureSideMirror, MirrorView, MIRROR_HORIZONTAL_FOV, MIRROR_NORMAL_TILT, MIRROR_PARKING_TILT, MIRROR_HEIGHT_EXTENSION, mirrorTiltPreference } from '../src/side-mirrors.ts';
+import { configureSideMirror, MirrorView, MIRROR_HORIZONTAL_FOV, MIRROR_HEIGHT_EXTENSION } from '../src/side-mirrors.ts';
 import { wheelLayout } from '../src/vehicle-kinematics.ts';
 import { CARS } from '../src/data.ts';
 
@@ -29,33 +29,14 @@ test('left and right mirrors cover their own rear quarter with the car at the in
   }
 });
 
-test('rear wheel reference fits both mirrors, and parking tilt includes its contact area', () => {
-  for (const vehicle of CARS) {
-    const layout = wheelLayout(vehicle);
-    for (const side of ['left', 'right']) {
-      const sign = side === 'left' ? 1 : -1;
-      for (const tilt of [MIRROR_NORMAL_TILT, MIRROR_PARKING_TILT]) {
-        const camera = new THREE.PerspectiveCamera();
-        configureSideMirror(camera, side, { x: 0, z: 0, heading: 0 }, vehicle, 1.75, tilt);
-        const hub = new THREE.Vector3(sign * vehicle.width / 2, layout.radius, layout.rearZ).project(camera);
-        assert.ok(Math.abs(hub.x) < .9 && Math.abs(hub.y) < .9, `${vehicle.id}/${side}: rear wheel must be framed`);
-        if (tilt === MIRROR_PARKING_TILT) {
-          const contact = new THREE.Vector3(sign * vehicle.width / 2, .03, layout.rearZ).project(camera);
-          assert.ok(Math.abs(contact.x) < .95 && Math.abs(contact.y) < .95, `${vehicle.id}/${side}: contact area must be visible`);
-        }
-      }
-    }
+test('rear wheel reference fits both fixed-angle mirrors', () => {
+  for (const vehicle of CARS) for (const side of ['left', 'right']) {
+    const camera = new THREE.PerspectiveCamera(), layout = wheelLayout(vehicle);
+    const sign = side === 'left' ? 1 : -1;
+    configureSideMirror(camera, side, { x: 0, z: 0, heading: 0 }, vehicle, 1.75);
+    const hub = new THREE.Vector3(sign * vehicle.width / 2, layout.radius, layout.rearZ).project(camera);
+    assert.ok(Math.abs(hub.x) < .9 && Math.abs(hub.y) < .9);
   }
-});
-
-test('older mirror settings preserve preset choice with wider rearward framing', () => {
-  assert.equal(mirrorTiltPreference(8, undefined), MIRROR_NORMAL_TILT);
-  assert.equal(mirrorTiltPreference(20, undefined), MIRROR_PARKING_TILT);
-  assert.equal(mirrorTiltPreference(24, undefined), MIRROR_PARKING_TILT);
-  assert.equal(mirrorTiltPreference(20, 2), MIRROR_NORMAL_TILT);
-  assert.equal(mirrorTiltPreference(26, 2), MIRROR_PARKING_TILT);
-  assert.equal(mirrorTiltPreference(13, 3), MIRROR_NORMAL_TILT);
-  assert.equal(mirrorTiltPreference(17, 3), MIRROR_PARKING_TILT);
 });
 
 test('wider mirror preserves the rearward horizon and a fixed horizontal field across panel sizes', () => {
@@ -70,7 +51,7 @@ test('wider mirror preserves the rearward horizon and a fixed horizontal field a
   }
 });
 
-test('10% lower extension preserves framing, and parking tilt frames the complete rear tire', () => {
+test('10% lower extension preserves the original framing', () => {
   const originalAspect = 1.75;
   for (const vehicle of CARS) for (const side of ['left', 'right']) {
     const camera = new THREE.PerspectiveCamera();
@@ -85,15 +66,7 @@ test('10% lower extension preserves framing, and parking tilt frames the complet
     const after = landmark.clone().project(camera);
     assert.ok(Math.abs(before.x - after.x) < 1e-8, 'horizontal position unchanged');
     assert.ok(Math.abs((1 - before.y) - (1 - after.y) * MIRROR_HEIGHT_EXTENSION) < 1e-8, 'distance from top unchanged in pixels');
-    // The user reduced the extension from 35% to 10%; full-wheel viewing uses the parking preset.
-    configureSideMirror(camera, side, { x: 0, z: 0, heading: 0 }, vehicle, originalAspect / MIRROR_HEIGHT_EXTENSION, MIRROR_PARKING_TILT);
-    const layout = wheelLayout(vehicle);
-    for (let i = 0; i < 32; i++) {
-      const angle = i * Math.PI / 16;
-      const tire = new THREE.Vector3(sign * vehicle.width / 2,
-        layout.radius * (1 + Math.sin(angle)), layout.rearZ + layout.radius * Math.cos(angle)).project(camera);
-      assert.ok(Math.abs(tire.x) < .98 && Math.abs(tire.y) < .95, `${vehicle.id}/${side}: full tire outline fits`);
-    }
+
   }
 });
 

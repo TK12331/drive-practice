@@ -4,11 +4,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { CameraTransition, cameraRig } from '../src/camera-transition.ts';
+import { CameraTransition, cameraRig, sideCameraMode, COCKPIT_FOV, cockpitVerticalFov } from '../src/camera-transition.ts';
 import { CARS } from '../src/data.ts';
 import { driverEyeLocal } from '../src/driver-view.ts';
 
-const modes = [0, 1, 3, 4, 5];
+const modes = [0, 1, 3, 4, 5, 6, 7];
+test('cabin views share a bounded lens across desktop, ultrawide and portrait windows', () => {
+  const eye = driverEyeLocal(CARS[0], 'left');
+  for (const aspect of [1.5, 16 / 9, 21 / 9, 9 / 16]) {
+    const fov = cockpitVerticalFov(aspect);
+    assert.ok(fov >= 50 && fov <= 70);
+    for (const mode of [3, 6, 7]) assert.equal(cameraRig(mode, eye, aspect < 1, aspect).fov, fov);
+    if (aspect >= 1.5 && aspect <= 16 / 9) {
+      const horizontal = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * aspect) * 180 / Math.PI;
+      assert.ok(horizontal > 90 && horizontal < 93, 'desktop window shape preserves the observation range');
+    }
+  }
+});
 const closeRig = (a, b) => {
   assert.ok(a.position.distanceTo(b.position) < 1e-8, 'continuous position');
   assert.ok(Math.abs(a.rotation.dot(b.rotation)) > 1 - 1e-8, 'continuous rotation');
@@ -25,7 +37,7 @@ test('all ordered view pairs start at the displayed pose and finish within one s
       const sample = animation.step(1 / 60);
       assert.ok(Number.isFinite(sample.position.length()));
       assert.ok(Math.abs(sample.rotation.length() - 1) < 1e-8);
-      assert.ok(sample.fov >= 46 - 1e-8 && sample.fov <= 68 + 1e-8);
+      assert.ok(sample.fov >= 46 - 1e-8 && sample.fov <= COCKPIT_FOV + 1e-8);
       assert.ok(Math.abs(new THREE.Vector3(1, 0, 0).applyQuaternion(sample.rotation).y) < 1e-8, 'horizon must not roll');
     }
     closeRig(animation.step(0), end);
@@ -74,4 +86,26 @@ test('rapid mid-animation retargeting preserves pose and still finishes promptly
     closeRig(animation.step(0), before);
   }
   closeRig(animation.step(1), cameraRig(5, eye));
+});
+
+test('driver side looks stay at the eye, face the requested side and retain the return view', () => {
+  for (const car of CARS) for (const side of ['left', 'right']) {
+    const eye = driverEyeLocal(car, side);
+    for (const [mode, sign] of [[6, 1], [7, -1]]) {
+      const rig = cameraRig(mode, eye);
+      const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(rig.rotation);
+      assert.ok(rig.position.distanceTo(new THREE.Vector3(eye.x, eye.y, eye.z)) < 1e-10);
+      assert.ok(sign * direction.x > 1 - 1e-10);
+      assert.ok(Math.abs(direction.z) < 1e-10 && Math.abs(direction.y) < 1e-10, 'look straight through the side window');
+      assert.equal(rig.fov, cameraRig(3, eye).fov, 'turning the head must not change magnification');
+      assert.equal(cameraRig(mode, eye, true).fov, cameraRig(3, eye, true).fov);
+    }
+  }
+  assert.equal(sideCameraMode(3, 3, 'left'), 6);
+  assert.equal(sideCameraMode(6, 3, 'right'), 7);
+  assert.equal(sideCameraMode(7, 3, 'right'), 3);
+  assert.equal(sideCameraMode(0, 0, 'left'), 4);
+  assert.equal(sideCameraMode(4, 0, 'right'), 5);
+  assert.equal(sideCameraMode(5, 0, 'right'), 0);
+  assert.equal(sideCameraMode(1, 1, 'left'), 4);
 });

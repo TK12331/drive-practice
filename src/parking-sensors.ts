@@ -6,6 +6,16 @@ interface Pose { x: number; z: number; heading: number }
 
 export const REAR_SENSOR_RANGE = 2.5;
 
+export type RearAlertLevel = "hidden" | "clear" | "warning" | "danger";
+
+/** Small release margins keep alerts stable when hovering near a threshold. */
+export function rearAlertLevel(distance: number, previous: RearAlertLevel): RearAlertLevel {
+  if (!Number.isFinite(distance) || distance > (previous === "hidden" ? 1.5 : 1.58)) return "hidden";
+  if (distance < .4 || (previous === "danger" && distance < .45)) return "danger";
+  if (distance < .8 || ((previous === "warning" || previous === "danger") && distance < .85)) return "warning";
+  return "clear";
+}
+
 // Ray/slab intersection in the obstacle's own horizontal reference frame.
 function rayBox(ox: number, oz: number, dx: number, dz: number, box: Footprint): number {
   const c = Math.cos(box.rotation ?? 0), s = Math.sin(box.rotation ?? 0);

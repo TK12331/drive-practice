@@ -18,9 +18,13 @@ export interface LevelCopy {
 }
 
 type Messages = {
+  checkpoint: {
+    title: string; save: string; load: string; empty: string; help: string;
+    saved: string; loaded: string; unavailable: string; obstructed: string; memoryOnly: string;
+  };
   settings: {
-    title: string; close: string; observation: string; mirrors: string; mirrorAngle: string;
-    mirrorNormal: string; mirrorParking: string; rearCamera: string; radar: string; guides: string;
+    title: string; close: string; observation: string; mirrors: string;
+    rearCamera: string; radar: string; guides: string;
     controls: string; help: string; chase: string; top: string; cockpit: string;
     driverSide: string; driverLeft: string; driverRight: string;
     taskHelp: string; wheelHelp: string; leftMirror: string; rightMirror: string;
@@ -49,8 +53,6 @@ type Messages = {
     quality: string;
     qualityBalanced: string;
     qualityHigh: string;
-    sound: string;
-    soundToggle: string;
     canvas: string;
   };
   garage: {
@@ -89,6 +91,7 @@ type Messages = {
     rearView: string;
     rearViewText: string;
     sensor: string;
+    sensorRear: string;
     sensorClear: string;
     sensorClose: string;
     sensorStop: string;
@@ -209,28 +212,34 @@ type Messages = {
 };
 
 const zh: Messages = {
+  checkpoint: {
+    title: "练习检查点", save: "保存 · K", load: "加载 · L", empty: "尚未保存检查点",
+    help: "只保留一个检查点，新保存会覆盖旧点。加载时恢复车型、场景与盘位，车辆保持停稳。",
+    saved: "检查点已保存", loaded: "已回到检查点", unavailable: "尚无可用检查点", obstructed: "场景已变化，检查点位置被占用；请保存新的检查点。",
+    memoryOnly: "检查点已保存，本次页面有效",
+  },
   settings: {
-    title: "设置", close: "关闭设置", observation: "观察辅助", mirrors: "左右后视镜", mirrorAngle: "镜面角度",
-    mirrorNormal: "常用 · 后方与后轮", mirrorParking: "倒库 · 稍向下", rearCamera: "中央倒车影像", radar: "倒车雷达提醒",
+    title: "设置", close: "关闭设置", observation: "观察辅助", mirrors: "左右后视镜",
+    rearCamera: "中央倒车影像", radar: "倒车雷达提醒",
     guides: "辅助线", controls: "操作与说明", help: "点击方向盘或按 X 接管，再次点击或按 X 松手；Z 回正。Esc 打开或关闭设置，打开时自动暂停并松开方向盘，关闭后继续。",
-    shortcutExtra: "A D/← → 转向 · Q/E 左右视角 · X 接管/松手 · Z 回正 · F 俯视小窗 · Esc 设置",
+    shortcutExtra: "A D/← → 转向 · Q/E 左右视角 · X 接管/松手 · Z 回正 · 1 俯视小窗 · 2 倒车影像 · 3 后视镜 · K 保存 · L 加载 · Esc 设置",
     leftView: "左侧视角", rightView: "右侧视角", spaceReset: "切换空间条件将重置车辆位置、车速和方向盘，是否继续？", cancel: "取消", confirmReset: "确认并重置",
     practiceHelp: "自由练习，不计时、不评分。碰撞只提示，不终止练习；停稳入位后轻提示，仍可继续调整。重新开始或切换场景可在设置中操作。",
     collision: "发生碰撞", parked: "已停稳入位",
     chase: "车后", top: "俯视", cockpit: "主驾", taskHelp: "任务说明", wheelHelp: "方向盘说明",
     driverSide: "驾驶座位置", driverLeft: "左侧（左舵）", driverRight: "右侧（右舵）",
     leftMirror: "左后视镜", rightMirror: "右后视镜", mirrorHelpTitle: "后视镜说明",
-    mirrorHelp: "后视镜保留后方车辆和车位的视野，适度扩大范围以兼看后轮；倒库档只稍向下调整。练习车位角看点前先选定镜面角度并保持一致；具体教程看点还需匹配车型与车位尺寸。",
+    mirrorHelp: "后视镜固定使用常用角度，兼看后方车辆、车位和后轮。按 3 开关左右后视镜；具体教程看点还需结合车型、起点与车位尺寸判断。",
     overview: "俯视对照小窗", overviewToggle: "开关俯视小窗 F", overviewClose: "关闭俯视小窗", overviewDirection: "↑ 车头方向",
   },
   driving: {
     mode: "驾驶操作",
     direct: "前后控制",
     pedals: "独立踏板",
-    controls: "W/↑ 前进 · S/↓ 倒车 · Space 急刹 · C 视角 · H 辅助线",
+    controls: "W/↑ 前进 · S/↓ 倒车 · Space 急刹 · Tab 视角 · H 辅助线",
     keys: "<span><kbd>W S / ↑ ↓</kbd> 前进 / 倒车</span><span><kbd>A D</kbd> 转向</span><span><kbd>Space</kbd> 急刹</span><span><kbd>C</kbd> 视角</span><span>反向按键先刹停，再反向行驶</span>",
-    directHint: "W/↑ 前进 · S/↓ 倒车 · 松键自动制动\nSpace 急刹 · 反向先刹停再换向 · C 视角",
-    pedalsHint: "W/↑ 油门 · S/↓ 刹车 · R 换挡\n松油门自动制动 · Space 急刹 · C 视角",
+    directHint: "W/↑ 前进 · S/↓ 倒车 · 松键自动制动\nSpace 急刹 · 反向先刹停再换向 · Tab 视角",
+    pedalsHint: "W/↑ 油门 · S/↓ 刹车 · R 换挡\n松油门自动制动 · Space 急刹 · Tab 视角",
     emergency: "急刹",
   },
   meta: {
@@ -243,15 +252,13 @@ const zh: Messages = {
     quality: "画质",
     qualityBalanced: "流畅",
     qualityHigh: "精细",
-    sound: "声音",
-    soundToggle: "开关声音",
     canvas: "三维泊车训练场景",
   },
   garage: {
     screen: "车库",
-    eyebrow: "URBAN DRIVING ACADEMY",
+    eyebrow: "驾驶与泊车练习",
     titleHtml: "精准操控。<br /><em>干净入库。</em>",
-    description: "从停车场到路边，选择轿车或 SUV，在真实空间约束下练习倒库、侧方和斜列停车。",
+    description: "从停车场到路边，在不同空间条件下练习倒车入库和侧方停车。",
     features: "游戏亮点",
     scenarios: "场景",
     cars: "车型",
@@ -265,14 +272,14 @@ const zh: Messages = {
     modeCoach: "辅助开启",
     modeExpert: "辅助关闭",
     start: "开始练习",
-    controls: "W/↑ 油门 · S/↓ 刹车 · R 换挡 · Space 急刹 · C 视角 · H 辅助线",
+    controls: "W/↑ 油门 · S/↓ 刹车 · R 换挡 · Space 急刹 · Tab 视角 · H 辅助线",
     pickCar: "选择车辆",
     pickLevel: "选择停车场景",
     handling: "操控",
     size: "车身",
     difficulty: "难度",
     dimensions: "长 × 宽 × 高", wheelbase: "轴距", baySize: "车位", aisle: "通道",
-    space: "空间条件", normalSpace: "正常空间", narrowSpace: "窄车位 / 短车位", restrictedSpace: "通道受限 / 前后紧凑",
+    space: "空间条件", normalSpace: "正常空间", narrowSpace: "窄车位 / 短车位", restrictedSpace: "受限空间",
   },
   hud: {
     run: "练习中",
@@ -283,9 +290,10 @@ const zh: Messages = {
     rearView: "倒车影像",
     rearViewText: "倒车影像",
     sensor: "倒车雷达",
+    sensorRear: "后方",
     sensorClear: "畅通",
     sensorClose: "很近",
-    sensorStop: "停！",
+    sensorStop: "停",
     dash: "仪表",
     gear: "挡位",
     gearD: "D 挡，前进",
@@ -417,28 +425,34 @@ const zh: Messages = {
 };
 
 const en: Messages = {
+  checkpoint: {
+    title: "Practice checkpoint", save: "Save · K", load: "Load · L", empty: "No saved checkpoint",
+    help: "One checkpoint; saving replaces it. Loading restores the car, scene and steering with the vehicle stopped.",
+    saved: "Checkpoint saved", loaded: "Checkpoint loaded", unavailable: "No checkpoint available", obstructed: "The scene changed and this checkpoint is obstructed. Save a new checkpoint.",
+    memoryOnly: "Checkpoint saved for this page only",
+  },
   settings: {
-    title: "Settings", close: "Close settings", observation: "Observation aids", mirrors: "Side mirrors", mirrorAngle: "Mirror angle",
-    mirrorNormal: "Normal · rear view / wheel", mirrorParking: "Parking · slight downward tilt", rearCamera: "Center reversing camera", radar: "Rear parking alerts",
+    title: "Settings", close: "Close settings", observation: "Observation aids", mirrors: "Side mirrors",
+    rearCamera: "Center reversing camera", radar: "Rear parking alerts",
     guides: "Guide lines", controls: "Controls and help", help: "Click the wheel or press X to capture / release. Z centers it. Esc opens or closes settings. Opening pauses practice and releases the wheel; closing resumes it.",
-    shortcutExtra: "A D/← → steer · Q/E side views · X capture/release · Z center · F overhead · Esc settings",
+    shortcutExtra: "A D/← → steer · Q/E side views · X capture/release · Z center · 1 overhead · 2 rear camera · 3 mirrors · K save · L load · Esc settings",
     leftView: "Left-side view", rightView: "Right-side view", spaceReset: "Changing space conditions resets vehicle position, speed and steering. Continue?", cancel: "Cancel", confirmReset: "Confirm and reset",
     practiceHelp: "Practice without timers or scores. Collisions notify without ending practice. Parking confirmation lets you continue adjusting. Restart or change the scene in settings.",
     collision: "Collision", parked: "Parked",
     chase: "Chase", top: "Top", cockpit: "Driver", taskHelp: "Task details", wheelHelp: "Steering help",
     driverSide: "Driver position", driverLeft: "Left-hand drive", driverRight: "Right-hand drive",
     leftMirror: "Left mirror", rightMirror: "Right mirror", mirrorHelpTitle: "Mirror help",
-    mirrorHelp: "Moderately wider framing retains the rearward view of vehicles and bays while including the rear wheel. Parking adds a slight downward tilt. Keep the selected angle consistent; tutorial cues also depend on vehicle and bay dimensions.",
+    mirrorHelp: "The fixed mirror angle shows vehicles, bays and the rear wheel. Press 3 to toggle side mirrors. Tutorial cues also depend on the vehicle, starting position and bay dimensions.",
     overview: "Overhead reference", overviewToggle: "Toggle overhead reference F", overviewClose: "Close overhead reference", overviewDirection: "↑ Car forward",
   },
   driving: {
     mode: "Driving controls",
     direct: "Forward / reverse",
     pedals: "Separate pedals",
-    controls: "W/↑ forward · S/↓ reverse · Space emergency brake · C camera · H guide lines",
+    controls: "W/↑ forward · S/↓ reverse · Space emergency brake · Tab camera · H guide lines",
     keys: "<span><kbd>W S / ↑ ↓</kbd> forward / reverse</span><span><kbd>A D</kbd> steer</span><span><kbd>Space</kbd> emergency brake</span><span><kbd>C</kbd> camera</span><span>Opposite input brakes to a stop, then changes direction</span>",
-    directHint: "W/↑ forward · S/↓ reverse · release to brake\nSpace emergency brake · opposite input stops first · C camera",
-    pedalsHint: "W/↑ throttle · S/↓ brake · R gear\nRelease throttle to brake · Space emergency brake · C camera",
+    directHint: "W/↑ forward · S/↓ reverse · release to brake\nSpace emergency brake · opposite input stops first · Tab camera",
+    pedalsHint: "W/↑ throttle · S/↓ brake · R gear\nRelease throttle to brake · Space emergency brake · Tab camera",
     emergency: "Emergency brake",
   },
   meta: {
@@ -451,15 +465,13 @@ const en: Messages = {
     quality: "Quality",
     qualityBalanced: "Smooth",
     qualityHigh: "Detail",
-    sound: "Sound",
-    soundToggle: "Mute or unmute sound",
     canvas: "3D parking trainer scene",
   },
   garage: {
     screen: "Garage",
     eyebrow: "URBAN DRIVING ACADEMY",
     titleHtml: "Clean lines.<br /><em>Clean parking.</em>",
-    description: "Choose a sedan or SUV and practice reverse, parallel and angled parking in realistic spatial layouts.",
+    description: "Practice reverse bay and parallel parking in different space conditions.",
     features: "Highlights",
     scenarios: "scenes",
     cars: "cars",
@@ -473,14 +485,14 @@ const en: Messages = {
     modeCoach: "Assists on",
     modeExpert: "Assists off",
     start: "Start run",
-    controls: "W/↑ throttle · S/↓ brake · R gear · Space emergency brake · C camera · H guide lines",
+    controls: "W/↑ throttle · S/↓ brake · R gear · Space emergency brake · Tab camera · H guide lines",
     pickCar: "Choose a car",
     pickLevel: "Choose a stage",
     handling: "Handling",
     size: "Size",
     difficulty: "Difficulty",
     dimensions: "L × W × H", wheelbase: "Wheelbase", baySize: "Bay", aisle: "Aisle",
-    space: "Space conditions", normalSpace: "Normal space", narrowSpace: "Narrow / shorter bay", restrictedSpace: "Restricted aisle / tight gap",
+    space: "Space conditions", normalSpace: "Normal space", narrowSpace: "Narrow / shorter bay", restrictedSpace: "Restricted space",
   },
   hud: {
     run: "On course",
@@ -491,9 +503,10 @@ const en: Messages = {
     rearView: "Rear camera",
     rearViewText: "REAR VIEW",
     sensor: "Park sensor",
+    sensorRear: "Rear",
     sensorClear: "Clear",
     sensorClose: "very close",
-    sensorStop: "Stop!",
+    sensorStop: "Stop",
     dash: "Dashboard",
     gear: "Gear",
     gearD: "Drive, forward",

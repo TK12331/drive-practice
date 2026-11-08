@@ -120,12 +120,6 @@ button:focus-visible {
   font-weight: 800;
 }
 
-.sound-toggle {
-  position: fixed;
-  z-index: 25;
-  top: max(22px, env(safe-area-inset-top));
-  right: max(28px, env(safe-area-inset-right));
-}
 
 .screen {
   position: fixed;
@@ -276,7 +270,6 @@ small { color: var(--muted); font-size: 8px; font-weight: 800; letter-spacing: .
 .primary-button b { display:grid; place-items:center; width:25px; height:25px; border-radius:50%; background:rgba(19,32,6,.12); }
 .secondary-button { margin-top: 9px; padding: 13px; color: var(--text); background: rgba(255,255,255,.07); }
 .text-button { margin-top: 8px; padding: 10px; color: var(--muted); background: transparent; }
-.controls-note { margin: 12px 0 0; color: rgba(156,175,176,.55); text-align:center; font-size: 8px; letter-spacing:.06em; }
 
 .icon-button {
   width: 38px;
@@ -465,7 +458,6 @@ kbd { display:inline-block; min-width:39px; color:var(--text); font-family:inher
   .hero-copy h1 { font-size:39px; }
   .setup-panel { max-height:none; padding:20px; margin-bottom:20px; }
   .brand { top:18px; left:18px; }
-  .sound-toggle { top:16px; right:17px; }
   .chrome-switches { top:16px; right:58px; gap:8px; flex-wrap:wrap; justify-content:flex-end; max-width:calc(100vw - 140px); }
   .objective-card { left:12px; top:66px; width:calc(100vw - 88px); padding:12px; }
   .objective-card .objective-index { width:32px; height:32px; }

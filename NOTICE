@@ -13,8 +13,9 @@ See LICENSE for the license terms and the repository documentation for modificat
 Third-party components and assets retain their separate licenses.
 
 Drive Practice modifications include practice-oriented steering and controls,
-vehicle geometry, parking layouts, mirrors, observation views, rendering/resource
-management, English/Chinese documentation, and repository maintenance tooling.
+vehicle geometry, parking layouts, mirrors, observation views, interactive parking
+guides, demonstrations, guided practice, checkpoints, rendering/resource management,
+English/Chinese documentation, and repository maintenance tooling.
 
 Three.js is licensed under MIT. Manrope is licensed under SIL OFL 1.1.
 Their full notices are retained in third_party/licenses/ and public/licenses/;

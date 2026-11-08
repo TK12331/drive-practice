@@ -4,7 +4,6 @@
 import { MAX_WHEEL_DEGREES, TOTAL_WHEEL_TURNS, OrbitStroke, RelativeCircleStroke, clampWheel, snappedOrbitDelta, wheelGauge, wheelToRoadAngle } from "./steering-math";
 import { fill, getLang, m } from "./i18n";
 import { SteeringAuthority } from "./steering-control";
-import "./steering-wheel.css";
 
 export type SteeringMode = "orbit" | "gesture" | "classic";
 
@@ -36,7 +35,6 @@ export class SteeringWheelInput {
   private cursor = document.querySelector<SVGGElement>("#wheel-orbit-cursor")!;
   private rangeLabel = document.querySelector<HTMLElement>("#wheel-range")!;
   private gauge = document.querySelector<SVGSVGElement>("#wheel-gauge")!;
-  private centerButton = document.querySelector<HTMLButtonElement>("#wheel-center")!;
 
   constructor(
     private isDriving: () => boolean,
@@ -49,7 +47,6 @@ export class SteeringWheelInput {
       this.toggle();
       this.wheel.blur();
     });
-    document.querySelector("#wheel-center")!.addEventListener("click", () => this.center());
     this.modeSelect.addEventListener("change", () => {
       this.stop();
       this.authority.reset();
@@ -280,6 +277,5 @@ export class SteeringWheelInput {
     this.panel.classList.toggle("at-limit", Math.abs(angle) >= MAX_WHEEL_DEGREES - .1);
     this.panel.dataset.mode = this.mode;
     this.panel.dataset.direction = gauge.direction < 0 ? "left" : gauge.direction > 0 ? "right" : "center";
-    this.centerButton.disabled = this.isClassic;
   }
 }

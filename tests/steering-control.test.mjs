@@ -41,3 +41,14 @@ test('pressing a direction uses the original 1.8 rad/s rate; release still cente
   assert.equal(angle, -.6);
   assert.equal(directionalSteerAngle(angle, 0, .6, 1 / 60), 0);
 });
+
+test('rapid opposite input starts from center without unwinding the previous lock', () => {
+  const dt = 1 / 60;
+  for (const previous of [-.6, -.3, -.03, .03, .3, .6]) {
+    const direction = -Math.sign(previous);
+    const switched = directionalSteerAngle(previous, direction, .6, dt);
+    assert.equal(switched, directionalSteerAngle(0, direction, .6, dt), 'opposite input must start a fresh turn from center');
+    assert.ok(switched * direction > 0 && Math.abs(switched) < .6, 'respond on the new side without jumping to full lock');
+    assert.ok(Math.abs(directionalSteerAngle(switched, direction, .6, dt) - switched * 2) < 1e-10, 'holding the new direction continues progressively');
+  }
+});

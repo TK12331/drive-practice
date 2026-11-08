@@ -7,21 +7,13 @@ export type MirrorSide = "left" | "right";
 export const MIRROR_HORIZONTAL_FOV = 56;
 export const MIRROR_YAW = 11;
 export const MIRROR_NORMAL_TILT = 13;
-export const MIRROR_PARKING_TILT = 17;
-export const MIRROR_VERSION = 3;
 // Match the panel height extension: retain its old pixels and add space below.
 export const MIRROR_HEIGHT_EXTENSION = 1.1;
-
-export function mirrorTiltPreference(value: unknown, version: unknown): number {
-  if (version === MIRROR_VERSION) return value === MIRROR_PARKING_TILT ? MIRROR_PARKING_TILT : MIRROR_NORMAL_TILT;
-  if (version === 2) return value === 26 || value === 30 ? MIRROR_PARKING_TILT : MIRROR_NORMAL_TILT;
-  return value === 20 || value === 24 || value === 30 ? MIRROR_PARKING_TILT : MIRROR_NORMAL_TILT;
-}
 
 /** Local +X is the driver's left in this project's +Z-forward vehicle model. */
 export function configureSideMirror(camera: THREE.PerspectiveCamera, side: MirrorSide,
   pose: { x: number; z: number; heading: number }, car: { width: number; length: number; height: number },
-  aspect: number, downwardDegrees = MIRROR_NORMAL_TILT): void {
+  aspect: number): void {
   const sign = side === "left" ? 1 : -1;
   const c = Math.cos(pose.heading), s = Math.sin(pose.heading);
   const sideOffset = sign * (car.width / 2 + .14);
@@ -31,7 +23,7 @@ export function configureSideMirror(camera: THREE.PerspectiveCamera, side: Mirro
   // Fixed normal-width framing. Resizing the panel must not reveal extra parking landmarks.
   const outward = sign * Math.sin(MIRROR_YAW * Math.PI / 180);
   const backward = -Math.cos(MIRROR_YAW * Math.PI / 180);
-  const tilt = Math.tan(downwardDegrees * Math.PI / 180);
+  const tilt = Math.tan(MIRROR_NORMAL_TILT * Math.PI / 180);
   camera.lookAt(camera.position.x + c * outward + s * backward,
     camera.position.y - tilt, camera.position.z - s * outward + c * backward);
   const originalAspect = aspect * MIRROR_HEIGHT_EXTENSION;

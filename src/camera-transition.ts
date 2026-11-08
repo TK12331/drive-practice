@@ -2,6 +2,17 @@
  * Copyright (c) 2026 TK12331 for Drive Practice modifications and additions.
  * Derived from PARK / SHIFT by Andrew Manuilov; see LICENSE and NOTICE. */
 import * as THREE from "three";
+import { DRIVER_FORWARD_DROP } from "./driver-view.ts";
+
+export const COCKPIT_FOV = 60;
+
+/** Keep a comparable horizontal observation range on desktop window shapes,
+ * without stretching portrait or ultrawide windows into extreme lenses. */
+export function cockpitVerticalFov(aspect: number): number {
+  const referenceAspect = 16 / 9;
+  const vertical = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(COCKPIT_FOV / 2)) * referenceAspect / aspect);
+  return THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vertical), 50, 70);
+}
 
 export interface CameraRig {
   position: THREE.Vector3;
@@ -16,15 +27,25 @@ const lookRotation = (position: THREE.Vector3, target: THREE.Vector3) =>
   new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(position, target, up));
 
 /** Endpoints in the same car-local reference frame, including the actual driver eye. */
-export function cameraRig(mode: number, eye: { x: number; y: number; z: number }, portrait = false): CameraRig {
+export function cameraRig(mode: number, eye: { x: number; y: number; z: number }, portrait = false, aspect = portrait ? 9 / 16 : 16 / 9): CameraRig {
   const position = new THREE.Vector3(), target = new THREE.Vector3();
   const exterior = mode === 0 || mode === 4 || mode === 5;
   if (mode === 0) { position.set(0, 4.35, -7.8); target.set(0, .75, 2); }
   else if (mode === 4) { position.set(7.8, 4.35, 0); target.set(-2, .75, 0); }
   else if (mode === 5) { position.set(-7.8, 4.35, 0); target.set(2, .75, 0); }
   else if (mode === 1) { position.set(0, 15.5, .01); target.set(0, 0, .6); }
-  else { position.set(eye.x, eye.y, eye.z); target.copy(position).add(new THREE.Vector3(0, -.8, 10)); }
-  return { mode, exterior, position, rotation: lookRotation(position, target), fov: mode === 3 ? (portrait ? 78 : 68) : 46 };
+  else {
+    position.set(eye.x, eye.y, eye.z);
+    const yaw = mode === 6 ? Math.PI / 2 : mode === 7 ? -Math.PI / 2 : 0;
+    target.copy(position).add(new THREE.Vector3(Math.sin(yaw) * 10, mode === 3 ? -DRIVER_FORWARD_DROP : 0, Math.cos(yaw) * 10));
+  }
+  return { mode, exterior, position, rotation: lookRotation(position, target), fov: [3, 6, 7].includes(mode) ? cockpitVerticalFov(aspect) : 46 };
+}
+
+/** Q/E keep the remembered primary view; the driver's side look stays at the driver's eye. */
+export function sideCameraMode(current: number, primary: number, side: "left" | "right"): number {
+  const target = primary === 3 ? (side === "left" ? 6 : 7) : (side === "left" ? 4 : 5);
+  return current === target ? primary : target;
 }
 
 /** A single bounded transition for position, orientation and FOV; retarget from the displayed pose. */
@@ -59,12 +80,12 @@ export class CameraTransition {
       this.toAngle = Math.atan2(-rig.position.x, -rig.position.z);
       const turn = Math.abs(this.toAngle - this.fromAngle);
       this.duration = .55 + .4 * Math.min(1, turn / Math.PI);
-    } else if ((this.from.mode === 3 || rig.mode === 3) && this.from.position.distanceToSquared(rig.position) > 1e-12) {
+    } else if (([3, 6, 7].includes(this.from.mode) || [3, 6, 7].includes(rig.mode)) && this.from.position.distanceToSquared(rig.position) > 1e-12) {
       // Lift clear of the cabin before moving out sideways; reverse the same shape on entry.
       this.lifted = true;
       this.control1.copy(this.from.position);
       this.control2.copy(rig.position);
-      if (this.from.mode === 3) {
+      if ([3, 6, 7].includes(this.from.mode)) {
         this.control1.y = Math.max(this.from.position.y, roofHeight + .7);
         this.control2.y = Math.max(rig.position.y, roofHeight + 1.2);
       } else {

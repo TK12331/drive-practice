@@ -27,5 +27,8 @@ export function directionalSteerAngle(current: number, direction: number, maximu
   if (direction === 0) return 0;
   const target = Math.max(-1, Math.min(1, direction)) * maximum;
   const step = 1.8 * dt;
-  return current + Math.max(-step, Math.min(step, target - current));
+  // A quick reversal may arrive between physics steps without a neutral sample.
+  // Treat it like release-and-press so the new turn starts at the center.
+  const start = current * target < 0 ? 0 : current;
+  return start + Math.max(-step, Math.min(step, target - start));
 }

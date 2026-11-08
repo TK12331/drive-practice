@@ -17,9 +17,6 @@ export const CARS: CarConfig[] = [
   { id: "sedan", name: "Sedan", classKey: "sedan", color: 0x8fb8c4,
     length: 4.65, width: 1.8, height: 1.45, wheelbase: 2.7,
     maxSpeed: 7, maxReverse: 3, acceleration: 3.4, brake: 7.7, maxSteer: 33 },
-  { id: "suv", name: "SUV", classKey: "crossover", color: 0xadae86,
-    length: 4.95, width: 1.96, height: 1.8, wheelbase: 2.9,
-    maxSpeed: 7, maxReverse: 3, acceleration: 3.4, brake: 7.7, maxSteer: 29 },
 ];
 
 export type ObstacleKind = "car" | "wall" | "pillar" | "planter" | "barrier" | "curb";
@@ -51,7 +48,7 @@ export function createTrainingScene(id: SceneId, space: SpaceCondition = "normal
   const roadside = id === "parallel";
   const angled = id === "angled";
   const width = roadside ? (space === "narrow" ? 2.25 : 2.5) : space === "narrow" ? 2.35 : 2.7;
-  const length = roadside ? (space === "normal" ? 6.6 : space === "narrow" ? 6 : 5.7) : 5.5;
+  const length = roadside ? (space === "normal" ? 6.8 : space === "narrow" ? 6 : 5.55) : 5.5;
   const aisleWidth = space === "restricted" ? (roadside ? 5.4 : 4.8) : roadside ? 7 : 7.2;
   const rotation = roadside ? Math.PI / 2 : angled ? Math.PI / 4 : Math.PI;
   const depth = roadside ? width : angled ? (length + width) / Math.SQRT2 : length;
@@ -69,7 +66,10 @@ export function createTrainingScene(id: SceneId, space: SpaceCondition = "normal
       if (row === 1 && i === 0) continue;
       // Leave a second empty bay in normal lots; constrained lots fill the opposite row.
       if (!roadside && row === -1 && i === 0 && space !== "restricted") continue;
-      obstacles.push({ kind: "car", x: bay.x, z: bay.z, rotation: bay.rotation,
+      // The adjacent cars in the short roadside example park close to the
+      // target boundaries, so the bumper-to-bumper gap is actually restricted.
+      const towardTarget = roadside && space === "restricted" && Math.abs(i) === 1 ? Math.sign(i) * ((length - CARS[0].length) / 2 - .05) : 0;
+      obstacles.push({ kind: "car", x: bay.x - towardTarget, z: bay.z, rotation: bay.rotation,
         width: 1.8, length: 4.65, height: 1.45, color: COLORS[(i + count + (row === 1 ? 0 : 3)) % COLORS.length] });
     }
   }
@@ -92,4 +92,4 @@ export function createTrainingScene(id: SceneId, space: SpaceCondition = "normal
       : { x: -7, z: aisleWidth / 2 - 1.65, heading: Math.PI / 2 } };
 }
 
-export const LEVELS = (["training", "parallel", "angled", "garage"] as const).map(id => createTrainingScene(id));
+export const LEVELS = (["training", "parallel"] as const).map(id => createTrainingScene(id));

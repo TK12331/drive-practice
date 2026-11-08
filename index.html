@@ -10,10 +10,18 @@
     <meta property="og:description" content="通过互动练习理解车辆控制与空间关系。" />
     <meta property="og:type" content="website" />
     <link rel="icon" href="./favicon.svg" />
+    <style>
+      html { background: #071014; color-scheme: dark; }
+      #app:not([data-ready]) { opacity: 0; pointer-events: none; }
+    </style>
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/steering-wheel.css" />
+    <link rel="stylesheet" href="/src/parking-lesson.css" />
+    <link rel="stylesheet" href="/src/driving-ui.css" />
     <title>DRIVE PRACTICE — 3D 泊车训练</title>
   </head>
   <body>
-    <div id="app">
+    <div id="app" inert aria-busy="true">
       <canvas id="game-canvas" data-i18n-attr="aria-label:chrome.canvas" aria-label="三维泊车训练场景"></canvas>
       <div id="rain-layer" aria-hidden="true"></div>
 
@@ -26,8 +34,14 @@
       <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
         <div class="settings-heading"><div><small>DRIVE PRACTICE</small><h2 id="settings-title" data-i18n="settings.title">设置</h2></div><button id="settings-close" class="icon-button" data-i18n-attr="aria-label:settings.close" aria-label="关闭设置">×</button></div>
         <div class="settings-section session-actions"><button id="settings-restart" class="setting-action" data-i18n="pause.restart">重新开始</button><button id="settings-garage" class="setting-action" data-i18n="pause.garage">返回车库</button></div>
+        <section class="settings-section checkpoint-section" aria-labelledby="checkpoint-title">
+          <h3 id="checkpoint-title" data-i18n="checkpoint.title">练习检查点</h3>
+          <div class="checkpoint-actions"><button id="checkpoint-save" class="setting-action" data-i18n="checkpoint.save">保存 · K</button><button id="checkpoint-load" class="setting-action" data-i18n="checkpoint.load">加载 · L</button></div>
+          <p id="checkpoint-status" class="settings-note" role="status"></p>
+          <p class="settings-note" data-i18n="checkpoint.help">只保留一个检查点，新保存会覆盖旧点。加载时恢复车型、场景与盘位，车辆保持停稳。</p>
+        </section>
         <div class="settings-fields">
-        <label class="quality-switch"><span data-i18n="garage.space">空间条件</span><select id="settings-space-condition" aria-label="空间条件" data-i18n-attr="aria-label:garage.space"><option value="normal" data-i18n="garage.normalSpace">正常空间</option><option value="narrow" data-i18n="garage.narrowSpace">窄车位 / 短车位</option><option value="restricted" data-i18n="garage.restrictedSpace">通道受限 / 前后紧凑</option></select></label>
+        <label class="quality-switch"><span data-i18n="garage.space">空间条件</span><select id="settings-space-condition" aria-label="空间条件" data-i18n-attr="aria-label:garage.space"><option value="normal" data-i18n="garage.normalSpace">正常空间</option><option value="restricted" data-i18n="garage.restrictedSpace">通道受限 / 前后紧凑</option></select></label>
         <div id="space-reset-confirm" class="space-reset-confirm" hidden role="group" aria-label="确认重置位置"><p data-i18n="settings.spaceReset">切换空间条件会重置车辆位置和方向盘，是否继续？</p><div><button id="space-reset-cancel" class="setting-action" data-i18n="settings.cancel">取消</button><button id="space-reset-apply" class="setting-action" data-i18n="settings.confirmReset">确认并重置</button></div></div>
         <label class="quality-switch"><span data-i18n="driving.mode">驾驶操作</span>
           <select id="drive-mode" data-i18n-attr="aria-label:driving.mode" aria-label="驾驶操作">
@@ -40,11 +54,6 @@
             <option value="orbit" data-i18n="wheel.orbit">圆周转盘</option>
             <option value="gesture" data-i18n="wheel.gesture">隐藏光标画圈 · 试验</option>
             <option value="classic" data-i18n="wheel.classic">键盘 A/D · 松开即回正</option>
-          </select>
-        </label>
-        <label class="quality-switch"><span data-i18n="hud.camera">视角</span>
-          <select id="camera-mode" data-i18n-attr="aria-label:hud.camera" aria-label="视角">
-            <option value="0" data-i18n="settings.chase">跟车</option><option value="4" data-i18n="settings.leftView">左侧视角</option><option value="5" data-i18n="settings.rightView">右侧视角</option><option value="1" data-i18n="settings.top">俯视</option><option value="3" data-i18n="settings.cockpit">主驾</option>
           </select>
         </label>
         <label class="quality-switch"><span data-i18n="settings.driverSide">驾驶座位置</span><select id="driver-side" data-i18n-attr="aria-label:settings.driverSide" aria-label="驾驶座位置"><option value="left" data-i18n="settings.driverLeft">左侧（左舵）</option><option value="right" data-i18n="settings.driverRight">右侧（右舵）</option></select></label>
@@ -61,46 +70,39 @@
           </select>
         </label>
         </div>
-        <div class="settings-section"><h3 data-i18n="settings.observation">观察辅助</h3>
-          <label class="settings-check"><span data-i18n="settings.mirrors">左右后视镜</span><input id="mirrors-toggle" type="checkbox" checked /></label>
-          <label class="settings-check"><span data-i18n="settings.overview">俯视对照小窗</span><input id="overview-toggle" type="checkbox" /></label>
-          <label class="quality-switch"><span data-i18n="settings.mirrorAngle">镜面角度</span><select id="mirror-angle" data-i18n-attr="aria-label:settings.mirrorAngle" aria-label="镜面角度"><option value="13" data-i18n="settings.mirrorNormal">常用 · 后方与后轮</option><option value="17" data-i18n="settings.mirrorParking">倒库 · 稍向下</option></select></label>
-          <label class="settings-check"><span data-i18n="settings.rearCamera">中央倒车影像</span><input id="rear-camera-toggle" type="checkbox" /></label>
-          <label class="settings-check"><span data-i18n="settings.radar">倒车雷达提醒</span><input id="radar-toggle" type="checkbox" checked /></label>
-          <div class="settings-check"><span data-i18n="hud.help">辅助</span><button id="hint-button" class="setting-action active" data-i18n-attr="aria-label:hud.helpToggle" aria-label="开关辅助"><span data-i18n="settings.guides">轨迹与目标提示</span></button></div>
-          <div class="settings-check"><span data-i18n="chrome.sound">声音</span><button id="sound-toggle" class="setting-action" data-i18n-attr="aria-label:chrome.soundToggle" aria-label="开关声音">♪</button></div>
-        </div>
-        <div class="settings-section"><h3 data-i18n="settings.controls">操作与说明</h3><p class="controls-note"></p><p class="settings-note" data-i18n="settings.help">点击方向盘或按 X 接管或松手，Z 回正。打开设置时自动暂停。</p><details class="training-help"><summary data-i18n="settings.wheelHelp">方向盘说明</summary><p id="wheel-range"></p><div class="wheel-gauge-key"><span data-i18n-html="wheel.outerRing"></span><span data-i18n-html="wheel.innerRing"></span></div><p id="wheel-status" class="wheel-status" role="status"></p><p id="wheel-hint" class="wheel-hint"></p><p><span data-i18n="wheel.roadWheel">前轮</span> <b id="road-angle"></b></p></details><button id="wheel-center" class="setting-action" data-i18n="wheel.center">回正 Z</button><details class="training-help"><summary data-i18n="settings.mirrorHelpTitle">后视镜说明</summary><p data-i18n="settings.mirrorHelp"></p></details><p class="settings-note" data-i18n="settings.practiceHelp"></p></div>
+        <div class="settings-section"><h3 data-i18n="settings.controls">操作与说明</h3><p class="settings-note" data-i18n="settings.help">点击方向盘或按 X 接管或松手，Z 回正。打开设置时自动暂停。</p><details class="training-help"><summary data-i18n="settings.wheelHelp">方向盘说明</summary><p id="wheel-range"></p><div class="wheel-gauge-key"><span data-i18n-html="wheel.outerRing"></span><span data-i18n-html="wheel.innerRing"></span></div><p id="wheel-status" class="wheel-status" role="status"></p><p id="wheel-hint" class="wheel-hint"></p><p><span data-i18n="wheel.roadWheel">前轮</span> <b id="road-angle"></b></p></details><details class="training-help"><summary data-i18n="settings.mirrorHelpTitle">后视镜说明</summary><p data-i18n="settings.mirrorHelp"></p></details></div>
       </dialog>
 
       <main id="garage-screen" class="screen garage-screen active" data-i18n-attr="aria-label:garage.screen" aria-label="车库">
         <section class="hero-copy">
-          <p class="eyebrow" data-i18n="garage.eyebrow">URBAN DRIVING ACADEMY</p>
+          <p class="eyebrow" data-i18n="garage.eyebrow">驾驶与泊车练习</p>
           <h1 data-i18n-html="garage.titleHtml">精准操控。<br /><em>干净入库。</em></h1>
-          <p class="hero-description" data-i18n="garage.description">六项挑战、三种车感，外加一片开阔练习位。从安静练习场，练到雨夜狭窄车库。</p>
+          <p class="hero-description" data-i18n="garage.description">在停车场和路边练习停车，从容熟悉车辆的运动与视野。</p>
           <div class="garage-stats" data-i18n-attr="aria-label:garage.features" aria-label="游戏亮点">
-            <span><b>04</b> <span data-i18n="garage.scenarios">关卡</span></span>
-            <span><b>02</b> <span data-i18n="garage.cars">车型</span></span>
+            <span><b>02</b> <span data-i18n="garage.scenarios">关卡</span></span>
             <span><b>∞</b> <span data-i18n="garage.attempts">次尝试</span></span>
           </div>
         </section>
 
         <section class="setup-panel glass-panel" data-i18n-attr="aria-label:garage.setup" aria-label="开练设置">
-          <div class="step-heading"><span>01</span><div><small data-i18n="garage.carStep">车辆</small><h2 id="selected-car-name">Metro Mini</h2></div></div>
-          <div id="car-picker" class="option-strip car-picker" role="radiogroup" data-i18n-attr="aria-label:garage.pickCar" aria-label="选择车辆"></div>
+          <div class="step-heading"><span>01</span><div><small data-i18n="garage.carStep">车辆</small><h2 id="selected-car-name">轿车</h2></div></div>
+          <div id="car-picker" class="option-strip car-picker" role="radiogroup" data-i18n-attr="aria-label:garage.pickCar" aria-label="选择车辆" hidden></div>
           <div id="car-specs" class="car-specs"></div>
 
-          <div class="step-heading compact"><span>02</span><div><small data-i18n="garage.levelStep">关卡</small><h2 id="selected-level-name">基础标线</h2></div></div>
+          <div class="step-heading compact"><span>02</span><div><small data-i18n="garage.levelStep">关卡</small><h2 id="selected-level-name">垂直倒库</h2></div></div>
           <div id="level-picker" class="level-picker" role="radiogroup" data-i18n-attr="aria-label:garage.pickLevel" aria-label="选择停车场景"></div>
-          <label class="space-condition"><span data-i18n="garage.space">空间条件</span><select id="space-condition" aria-label="空间条件" data-i18n-attr="aria-label:garage.space"><option value="normal" data-i18n="garage.normalSpace">正常空间</option><option value="narrow" data-i18n="garage.narrowSpace">窄车位 / 短车位</option><option value="restricted" data-i18n="garage.restrictedSpace">通道受限 / 前后紧凑</option></select></label>
+          <label class="space-condition"><span data-i18n="garage.space">空间条件</span><select id="space-condition" aria-label="空间条件" data-i18n-attr="aria-label:garage.space"><option value="normal" data-i18n="garage.normalSpace">正常空间</option><option value="restricted" data-i18n="garage.restrictedSpace">通道受限 / 前后紧凑</option></select></label>
           <p id="scene-details" class="scene-details" aria-live="polite"></p>
 
           <button id="start-button" class="primary-button"><span data-i18n="garage.start">开始练习</span><b>↗</b></button>
+          <button id="garage-lesson" class="lesson-entry" type="button">停车指南 · 垂直倒库</button>
         </section>
       </main>
 
       <section id="game-screen" class="screen game-screen" data-i18n-attr="aria-label:hud.run" aria-label="练习中">
+        <button id="game-lesson" class="game-lesson" type="button">停车指南</button>
         <nav id="shortcut-strip" class="shortcut-strip" aria-label="快捷键"></nav>
+        <aside id="lesson-coach" class="lesson-coach" aria-live="polite" hidden><small></small><strong></strong><p></p><div class="lesson-coach-actions"><button id="demo-prev" type="button" hidden></button><button id="demo-play" type="button" hidden></button><button id="demo-next" type="button" hidden></button><button id="lesson-restart" type="button"></button><button id="lesson-exit" type="button"></button></div></aside>
 
         <div id="left-mirror" class="side-mirror side-mirror-left" role="group" data-i18n-attr="aria-label:settings.leftMirror" aria-label="左后视镜" aria-hidden="true"><div class="mirror-caption"><span data-i18n="settings.leftMirror">左后视镜</span></div></div>
         <div id="right-mirror" class="side-mirror side-mirror-right" role="group" data-i18n-attr="aria-label:settings.rightMirror" aria-label="右后视镜" aria-hidden="true"><div class="mirror-caption"><span data-i18n="settings.rightMirror">右后视镜</span></div></div>
@@ -110,8 +112,8 @@
           <i>● LIVE</i>
         </div>
 
-        <div id="sensor-banner" class="sensor-banner glass-panel" role="status" aria-hidden="true">
-          <span id="sensor-icon">◒</span><div><small data-i18n="hud.sensor">倒车雷达</small><strong id="sensor-text">畅通</strong></div>
+        <div id="sensor-banner" class="sensor-banner" role="status" data-i18n-attr="aria-label:hud.sensor" aria-label="倒车雷达" aria-hidden="true">
+          <strong id="sensor-text"></strong>
         </div>
 
         <div class="dashboard glass-panel" data-i18n-attr="aria-label:hud.dash" aria-label="仪表">

@@ -73,3 +73,24 @@ test('rear axle turning radius matches wheelbase / tan(steer), independent of st
     assert.ok(angles[0] > steer && steer > angles[1], 'inner wheel turns more than outer wheel');
   }
 });
+
+test('reversing with opposite steering follows a continuous rear-axle trajectory', () => {
+  const car = CARS[0], max = car.maxSteer * Math.PI / 180;
+  let pose = { x: 4.55, z: 1.63, heading: Math.PI / 2 };
+  let x = pose.x - Math.sin(pose.heading) * car.wheelbase / 2;
+  let z = pose.z - Math.cos(pose.heading) * car.wheelbase / 2;
+  let heading = pose.heading;
+  for (const [distance, steer] of [[-3.333, -max], [-2.234, max]]) {
+    pose = advanceVehicle(pose, distance, steer, car.wheelbase);
+    const count = 10000, step = distance / count;
+    for (let i = 0; i < count; i++) {
+      x += step * Math.sin(heading);
+      z += step * Math.cos(heading);
+      heading += step * Math.tan(steer) / car.wheelbase;
+    }
+    const actualX = pose.x - Math.sin(pose.heading) * car.wheelbase / 2;
+    const actualZ = pose.z - Math.cos(pose.heading) * car.wheelbase / 2;
+    assert.ok(Math.hypot(actualX - x, actualZ - z) < .001, 'rear axle follows the integrated rolling constraint');
+    assert.ok(Math.abs(pose.heading - heading) < 1e-9);
+  }
+});
