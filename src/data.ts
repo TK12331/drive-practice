@@ -14,7 +14,7 @@ export interface CarConfig {
 
 // Representative training configurations, not calibrated to a branded production car.
 export const CARS: CarConfig[] = [
-  { id: "sedan", name: "Sedan", classKey: "sedan", color: 0x8fb8c4,
+  { id: "sedan", name: "Sedan", classKey: "sedan", color: 0x3374af,
     length: 4.65, width: 1.8, height: 1.45, wheelbase: 2.7,
     maxSpeed: 7, maxReverse: 3, acceleration: 3.4, brake: 7.7, maxSteer: 33 },
 ];
@@ -41,7 +41,7 @@ export interface LevelConfig {
   rain?: boolean;
 }
 
-const COLORS = [0x647d8a, 0xd1d1c4, 0x984d45, 0x4a555a, 0xb0a08a, 0x475b4c];
+const COLORS = [0x637d9e, 0xf2f1ec, 0xb94730, 0x394355, 0xc7b7a2, 0x45635b];
 
 /** Markings, occupied bays, curbs and training constraints share a single layout. */
 export function createTrainingScene(id: SceneId, space: SpaceCondition = "normal"): LevelConfig {

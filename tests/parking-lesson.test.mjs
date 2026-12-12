@@ -8,9 +8,52 @@ import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModif
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CARS, createTrainingScene } from '../src/data.ts';
 import { footprintsOverlap, rectangleCorners } from '../src/spatial.ts';
-import { LESSON_MAP_X_SCALE, nextLessonStep, reverseBayLesson, reverseBayReferences, sampleLesson, sceneLesson } from '../src/parking-lesson.ts';
+import { LESSON_MAP_X_SCALE, advancePlayback, drillCue, lessonCursor, togglePlayback, nextLessonStep, reverseBayLesson, reverseBayReferences, sampleLesson, sceneLesson } from '../src/parking-lesson.ts';
 import { configureSideMirror } from '../src/side-mirrors.ts';
 import { cabinGeometry } from '../src/driver-view.ts';
+
+test('a paused diagram transfers its exact pose, holds at the change of direction and resumes', () => {
+  const lesson = sceneLesson('training');
+  const cursor = { ...lessonCursor(), rate: .5, progress: .5 };
+  advancePlayback(cursor, lesson, 1);
+  assert.equal(cursor.progress, .5);
+  togglePlayback(cursor, lesson);
+  advancePlayback(cursor, lesson, lesson.segments[0].duration / 2);
+  assert.equal(cursor.progress, 1);
+  advancePlayback(cursor, lesson, .3);
+  assert.equal(cursor.step, 0);
+  advancePlayback(cursor, lesson, .6);
+  assert.equal(cursor.step, 1);
+  assert.equal(cursor.progress, 0);
+});
+
+test('repeat and one-step playback stay on the selected correction', () => {
+  const lesson = sceneLesson('parallel', 'restricted');
+  const cursor = { ...lessonCursor(4), playing: true, mode: 'repeat' };
+  advancePlayback(cursor, lesson, 100);
+  advancePlayback(cursor, lesson, 1);
+  assert.equal(cursor.step, 4);
+  assert.equal(cursor.progress, 0);
+  cursor.mode = 'step';
+  advancePlayback(cursor, lesson, 100);
+  assert.equal(cursor.playing, false);
+  togglePlayback(cursor, lesson);
+  assert.equal(cursor.progress, 0);
+  assert.equal(cursor.step, 4);
+});
+
+test('every drill requires moving to its endpoint and stopping with the correct heading', () => {
+  for (const args of [['training'], ['training','restricted'], ['parallel'], ['parallel','restricted'], ['parallel','normal','claim']]) {
+    for (const segment of sceneLesson(...args).segments) {
+      const start = segment.points[0], end = segment.points.at(-1);
+      assert.equal(drillCue(segment, start, 0), 'drive');
+      assert.equal(drillCue(segment, start, -start.gear), 'direction');
+      assert.equal(drillCue(segment, end, start.gear), 'stop');
+      assert.equal(drillCue(segment, {...end, heading:end.heading+.3}, 0), 'angle');
+      assert.equal(drillCue(segment, end, 0), 'complete');
+    }
+  }
+});
 import { advanceVehicle, wheelLayout } from '../src/vehicle-kinematics.ts';
 import { wheelArchBody } from '../src/wheel-arch-body.ts';
 import { contourSedanBody } from '../src/car-shape.ts';

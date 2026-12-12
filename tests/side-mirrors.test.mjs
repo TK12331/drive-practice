@@ -9,6 +9,23 @@ import { wheelLayout } from '../src/vehicle-kinematics.ts';
 import { CARS } from '../src/data.ts';
 
 const car = { width: 1.8, length: 4.5, height: 1.5 };
+test('a stationary mirror reuses its image but still composites it; pose, resize and scene changes refresh it', () => {
+  const view = new MirrorView(), scene = new THREE.Scene();
+  let renders = 0, composites = 0;
+  const renderer = {
+    getPixelRatio: () => 1, setScissorTest() {}, setScissor() {}, setViewport() {}, setRenderTarget() {},
+    render(s) { if (s === scene) renders++; else composites++; },
+  };
+  const draw = (key, width = 240) => view.render(renderer, scene, 0, 0, width, 130, key);
+  draw('a'); draw('a');
+  assert.equal(renders, 1);
+  assert.equal(composites, 2);
+  draw('b'); draw('b', 250);
+  view.invalidate();
+  draw('b', 250);
+  assert.equal(renders, 4);
+  view.dispose();
+});
 test('left and right mirrors cover their own rear quarter with the car at the inner edge', () => {
   for (const side of ['left', 'right']) {
     const sign = side === 'left' ? 1 : -1;

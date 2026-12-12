@@ -49,14 +49,24 @@ export class MirrorView {
     this.scene.add(this.quad);
   }
 
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, x: number, y: number, width: number, height: number): void {
+  private imageKey?: string;
+
+  invalidate(): void { this.imageKey = undefined; }
+
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, x: number, y: number, width: number, height: number, key?: string): void {
     const ratio = Math.min(renderer.getPixelRatio(), 1.5);
     const w = Math.max(1, Math.round(width * ratio)), h = Math.max(1, Math.round(height * ratio));
-    if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h);
-    renderer.setScissorTest(false);
-    renderer.setRenderTarget(this.target);
-    renderer.render(scene, this.camera);
-    renderer.setRenderTarget(null);
+    if (this.target.width !== w || this.target.height !== h) {
+      this.target.setSize(w, h);
+      this.invalidate();
+    }
+    if (key === undefined || key !== this.imageKey) {
+      renderer.setScissorTest(false);
+      renderer.setRenderTarget(this.target);
+      renderer.render(scene, this.camera);
+      renderer.setRenderTarget(null);
+      this.imageKey = key;
+    }
     renderer.setViewport(x, y, width, height);
     renderer.setScissor(x, y, width, height);
     renderer.setScissorTest(true);

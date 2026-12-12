@@ -5,6 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FramePacer } from '../src/frame-pacer.ts';
 
+test('smooth driving can present every 120 Hz frame after leaving a 30 FPS menu', () => {
+  const pacer = new FramePacer();
+  pacer.shouldRender(0, 30);
+  for (let i = 1; i <= 240; i++) assert.equal(pacer.shouldRender(i * 1000 / 120, 144), true);
+});
+
 for (const hz of [60, 75, 120, 144]) {
   test(`60 FPS cap keeps a stable average on a ${hz} Hz callback stream`, () => {
     const pacer = new FramePacer();

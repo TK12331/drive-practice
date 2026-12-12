@@ -6,13 +6,17 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { TessellateModifier } from "three/examples/jsm/modifiers/TessellateModifier.js";
 import { CARS, LEVELS, createTrainingScene, type CarConfig, type LevelConfig, type ObstacleConfig, type SceneId, type SpaceCondition } from "./data";
 import { rectangleCorners, footprintsOverlap } from "./spatial";
+import { addSedanExterior } from "./sedan-exterior";
+import { carShadow, SCENERY_LAYER } from "./daylight";
+import { rollingWheel, trafficModel } from "./traffic-model";
+import { createCabinDisplay } from "./cabin-display";
 import { buildTrainingEnvironment } from "./training-environment";
 import { instanceParkedCars } from "./parked-car-instances";
 import { wheelArchBody } from "./wheel-arch-body";
 import { cameraRig, CameraTransition, sideCameraMode } from "./camera-transition";
 import { SteeringWheelInput } from "./steering-wheel";
 import { disposeSceneResources } from "./scene-resources";
-import { RENDER_OPTIONS, renderPixelRatio, type RenderOptions } from "./render-options";
+import { QualityAdvisor, qualityKey, RENDER_OPTIONS, renderPixelRatio, SmoothResolution, type Quality, type RenderOptions } from "./render-options";
 import { FramePacer } from "./frame-pacer";
 import { stepDrive, type DriveMode } from "./drive-controls";
 import { rearObstacleDistance, rearAlertLevel, type RearAlertLevel } from "./parking-sensors";
@@ -20,13 +24,13 @@ import { configureSideMirror, MirrorView } from "./side-mirrors";
 import { configureOverview } from "./overview-camera";
 import { cabinGeometry, driverEyeLocal, type DriverSide } from "./driver-view";
 import { bendRoof, roofHeightAt, pillarGeometry, contourSedanBody, slopeHood } from "./car-shape";
-import { directionalSteerAngle } from "./steering-control";
+import { directionalSteerAngle, stickSteering } from "./steering-control";
 import { advanceVehicle, wheelLayout, wheelSteerAngle, wheelTravelScale } from "./vehicle-kinematics";
-import { LESSON_PLAYBACK_SPEED, lessonDistance, nextLessonStep, sceneLesson, sampleLesson, type ParkingLesson } from "./parking-lesson";
-import { ParkingLessonUI, lessonSteps } from "./parking-lesson-ui";
+import { advancePlayback, drillCue, lessonCursor, togglePlayback, lessonDistance, nextLessonStep, sceneLesson, sampleLesson, type ParkingLesson, type LessonCursor } from "./parking-lesson";
+import { ParkingLessonUI, bindPlaybackOptions, playbackOptions, lessonSteps } from "./parking-lesson-ui";
 import { VehiclePresentation, PHYSICS_STEP } from "./vehicle-presentation";
 import { CHECKPOINT_KEY, createCheckpoint, parseCheckpoint, checkpointState, checkpointIsClear, type PracticeCheckpoint } from "./practice-checkpoint";
-import { applyStaticI18n, getLang, levelCopy, m, onLangChange, setLang, type Lang } from "./i18n";
+import { applyStaticI18n, fill, getLang, levelCopy, m, onLangChange, setLang, type Lang } from "./i18n";
 
 type Gear = 1 | -1;
 type ControlName = "left" | "right" | "forward" | "reverse" | "handbrake";
@@ -125,7 +129,9 @@ class ParkingGame {
   private overviewCamera = new THREE.OrthographicCamera(-7, 7, 7, -7, .1, 100);
   private viewSettings = { mirrors: true, overview: false, rearCamera: false, driverSide: "left" as DriverSide };
   private cabinWheel?: THREE.Group;
+  private cabinDisplay?: ReturnType<typeof createCabinDisplay>;
   private mirrorHousings: THREE.Mesh[] = [];
+  private insetCar?: THREE.Group;
   private settingsResume = false;
   private lessonUI!: ParkingLessonUI;
   private lessonResume = false;
@@ -135,9 +141,20 @@ class ParkingGame {
   private lessonGroup?: THREE.Group;
   private lessonMarker?: THREE.Group;
   private lessonStatus = "";
-  private demo?: { playing: boolean; progress: number; pauseFor: number; snapshot: { inGame: boolean; state: RunState; camera: number; primaryCamera: number; space: SpaceCondition; selectedLevel: number; lesson?: ParkingLesson; lessonStep: number } };
+  private drill?: { step: number; complete: boolean };
+  private demo?: LessonCursor & { snapshot: {
+    inGame: boolean; state: RunState; camera: number; primaryCamera: number; space: SpaceCondition;
+    selectedLevel: number; lesson?: ParkingLesson; lessonStep: number; drill?: { step: number; complete: boolean };
+    views: { mirrors: boolean; overview: boolean; rearCamera: boolean; driverSide: DriverSide };
+  } };
   private insetRects: Map<HTMLElement, DOMRect> = new Map();
-  private clock = new THREE.Clock();
+  private smoothResolution = new SmoothResolution();
+  private advisor: QualityAdvisor;
+  private readonly hints = $<HTMLInputElement>("#quality-hints");
+  private readonly qualityTip = $("#quality-tip");
+  private tipShownAt = 0;
+  private readonly shownAdvice = new Set<string>();
+  private stoppedMs = 0;
   private accumulator = 0;
   private lastFrame = 0;
   private frameRequest = 0;
@@ -168,6 +185,9 @@ class ParkingGame {
   private driveMode: DriveMode = "direct";
   private activeControlPointers = new Map<number, { name: ControlName; button: HTMLButtonElement }>();
   private gamepadSteer = 0;
+  private heldKeys = new Map<string, ControlName>();
+  private padForward = false;
+  private padReverse = false;
   private assists = true;
   private paused = false;
   private pendingSpace: SpaceCondition | null = null;
@@ -218,6 +238,10 @@ class ParkingGame {
   };
 
   constructor() {
+    // The parking overview only needs the training ground, vehicles and guides.
+    for (const camera of [this.camera, this.rearCamera, this.mirrorViews.left.camera, this.mirrorViews.right.camera]) {
+      camera.layers.enable(SCENERY_LAYER);
+    }
     try { this.checkpoint = parseCheckpoint(localStorage.getItem(CHECKPOINT_KEY)); } catch { /* Memory-only checkpoints remain available. */ }
     try {
       const saved = JSON.parse(localStorage.getItem("park-shift-view-settings") || "null");
@@ -228,9 +252,11 @@ class ParkingGame {
     } catch { /* Storage can be unavailable or contain an older value. */ }
     let quality = "balanced";
     try { quality = localStorage.getItem("park-shift-quality") || quality; } catch { /* Storage can be disabled. */ }
-    this.renderOptions = quality === "high" ? RENDER_OPTIONS.high : RENDER_OPTIONS.balanced;
+    this.renderOptions = RENDER_OPTIONS[qualityKey(quality)];
+    this.advisor = new QualityAdvisor(qualityKey(quality));
+    try { this.hints.checked = localStorage.getItem("drive-practice-quality-hints") !== "off"; } catch { /* Use default. */ }
     const qualitySelect = $<HTMLSelectElement>("#render-quality");
-    qualitySelect.value = quality === "high" ? "high" : "balanced";
+    qualitySelect.value = qualityKey(quality);
     try { this.driveMode = localStorage.getItem("park-shift-drive-mode") === "pedals" ? "pedals" : "direct"; } catch { /* Storage can be disabled. */ }
     const driveSelect = $<HTMLSelectElement>("#drive-mode");
     driveSelect.value = this.driveMode;
@@ -261,27 +287,56 @@ class ParkingGame {
     this.spaceCondition = this.save.space;
     this.assists = this.save.assists;
 
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(renderPixelRatio(devicePixelRatio, innerWidth, innerHeight, this.renderOptions));
+    // WebGL fixes the default framebuffer's sample count at context creation.
+    const antialias = this.renderOptions.shadowSize > 0;
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias, powerPreference: "high-performance" });
+    this.updatePixelRatio();
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
-    this.renderer.shadowMap.enabled = this.renderOptions.shadows;
+    this.renderer.shadowMap.enabled = this.renderOptions.shadowSize > 0;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.ui.app.classList.toggle("render-balanced", this.renderOptions === RENDER_OPTIONS.balanced);
 
-    qualitySelect.addEventListener("change", () => {
+    const changeQuality = (quality: Quality) => {
       this.releaseControls();
-      this.renderOptions = qualitySelect.value === "high" ? RENDER_OPTIONS.high : RENDER_OPTIONS.balanced;
+      qualitySelect.value = quality;
+      this.advisor.change(quality);
+      this.renderOptions = RENDER_OPTIONS[quality];
+      this.smoothResolution = new SmoothResolution();
+      $("#quality-reload").hidden = antialias === (this.renderOptions.shadowSize > 0);
       try { localStorage.setItem("park-shift-quality", qualitySelect.value); } catch { /* Storage can be disabled. */ }
-      this.renderer.shadowMap.enabled = this.renderOptions.shadows;
+      this.renderer.shadowMap.enabled = this.renderOptions.shadowSize > 0;
       this.ui.app.classList.toggle("render-balanced", this.renderOptions === RENDER_OPTIONS.balanced);
       this.resize();
       this.inGame ? this.buildLevel() : this.buildGarage();
+      this.resetPresentation();
       this.updateGearUI();
+      this.refreshQualityUI();
       qualitySelect.blur();
+    };
+    qualitySelect.addEventListener("change", () => changeQuality(qualityKey(qualitySelect.value)));
+    $("#garage-quality").addEventListener("click", () => {
+      this.openSettings();
+      qualitySelect.focus();
+      qualitySelect.scrollIntoView({ block: "center" });
+    });
+    this.hints.addEventListener("change", () => {
+      try { localStorage.setItem("drive-practice-quality-hints", this.hints.checked ? "on" : "off"); } catch { /* Session only. */ }
+      this.advisor.reset();
+      this.refreshQualityUI();
+    });
+    $("#quality-dismiss").addEventListener("click", () => {
+      this.advisor.dismiss();
+      this.refreshQualityUI();
+    });
+    for (const id of ["#quality-apply", "#quality-switch-now"]) $(id).addEventListener("click", () => {
+      const target = this.advisor.suggestion?.target;
+      if (!target || this.demo || (!this.paused && Math.abs(this.state.speed) > .01)) return;
+      changeQuality(target);
+      if (!this.ui.settings.open) this.showToast(fill(m().chrome.qualityApplied, { quality: this.qualityName(target) }));
     });
 
     languageSelect.addEventListener("change", () => {
@@ -297,15 +352,16 @@ class ParkingGame {
     );
     this.lessonUI = new ParkingLessonUI(() => this.startLesson(), () => this.startDemo(), () => this.closeLesson());
     this.bindUI();
+    $("#steering-mode").addEventListener("change", () => this.updateDriveUI());
     onLangChange(() => this.applyLocale());
     this.applyLocale();
     this.buildGarage();
-    this.clock.start();
     this.frameRequest = requestAnimationFrame(this.frame);
   }
 
   private applyLocale() {
     applyStaticI18n();
+    this.refreshQualityUI();
     this.renderPickers();
     this.updateAssistUI();
     this.steeringInput.refreshLocale();
@@ -404,7 +460,6 @@ class ParkingGame {
       $<HTMLButtonElement>("#settings-button").blur();
       if (this.settingsResume) {
         this.paused = false;
-        this.clock.getDelta();
         this.resetPresentation();
       }
       this.settingsResume = false;
@@ -430,18 +485,31 @@ class ParkingGame {
     $("#garage-lesson").addEventListener("click", () => this.openLesson());
     $("#game-lesson").addEventListener("click", () => this.openLesson());
     $("#lesson-restart").addEventListener("click", () => this.startLesson());
+    $("#drill-next").addEventListener("click", () => {
+      if (this.drill && this.lesson && this.drill.step + 1 < this.lesson.segments.length) this.startLesson(this.drill.step + 1);
+    });
     $("#lesson-exit").addEventListener("click", () => this.demo ? this.exitDemo() : this.clearLesson());
     $("#demo-play").addEventListener("click", () => {
-      if (!this.demo) return;
-      if (!this.demo.playing && this.lessonStep === (this.lesson?.segments.length ?? 0) - 1 && this.demo.progress >= 1) {
-        this.lessonStep = 0;
-        this.demo.progress = 0;
-        this.demo.pauseFor = 0;
-        this.applyDemoPose(0);
-      }
-      this.demo.playing = !this.demo.playing;
+      if (!this.demo || !this.lesson) return;
+      togglePlayback(this.demo, this.lesson);
+      this.applyDemoPose(0);
       this.renderLessonCoach(true);
     });
+    $("#demo-guide").addEventListener("click", () => {
+      if (!this.demo || !this.lesson) return;
+      const { step, progress, mode, rate } = this.demo;
+      const scene = this.currentLevel.id, space = this.spaceCondition, variant = this.lesson.variant;
+      this.exitDemo();
+      this.openLesson(scene, space, { ...lessonCursor(step), progress, mode, rate }, variant);
+    });
+    $("#demo-progress").addEventListener("input", event => {
+      if (!this.demo) return;
+      this.demo.playing = false;
+      this.demo.pauseFor = 0;
+      this.demo.progress = (event.target as HTMLInputElement).valueAsNumber / 1000;
+      this.applyDemoPose(0);
+    });
+    $("#demo-progress").addEventListener("change", event => (event.target as HTMLInputElement).blur());
     $("#demo-prev").addEventListener("click", () => this.seekDemo(-1));
     $("#demo-next").addEventListener("click", () => this.seekDemo(1));
     $("#overview-close").addEventListener("click", () => this.toggleOverview());
@@ -481,8 +549,8 @@ class ParkingGame {
       if (this.steeringInput.handleKeyDown(event)) return;
       const control = keyControl[event.code];
       if (control) {
-        this.controls[control] = true;
-        if (control === "left" || control === "right") this.steeringInput.setDirectionalInput(true);
+        this.heldKeys.set(event.code, control);
+        this.refreshControl(control);
         event.preventDefault();
       }
       if (event.code === "Tab" && !event.shiftKey && this.inGame) event.preventDefault();
@@ -500,8 +568,7 @@ class ParkingGame {
     });
     window.addEventListener("keyup", (event) => {
       const control = keyControl[event.code];
-      if (control) this.controls[control] = false;
-      if (control === "left" || control === "right") this.steeringInput.setDirectionalInput(this.controls.left || this.controls.right || this.gamepadSteer !== 0);
+      if (control && this.heldKeys.delete(event.code)) this.refreshControl(control);
     });
     window.addEventListener("blur", () => this.releaseControls());
     window.addEventListener("pagehide", () => this.releaseControls());
@@ -511,7 +578,6 @@ class ParkingGame {
         cancelAnimationFrame(this.frameRequest);
         this.frameRequest = 0;
       } else if (!this.frameRequest) {
-        this.clock.getDelta();
         this.resetPresentation();
         this.framePacer.reset();
         this.frameRequest = requestAnimationFrame(this.frame);
@@ -537,7 +603,7 @@ class ParkingGame {
         this.releaseControlPointer(event.pointerId);
         this.activeControlPointers.set(event.pointerId, { name, button });
         try { button.setPointerCapture(event.pointerId); } catch { /* Safari can reject capture during interrupted gestures. */ }
-        this.controls[name] = true;
+        this.refreshControl(name);
         button.classList.add("pressed");
         if (navigator.vibrate) navigator.vibrate(8);
       };
@@ -577,9 +643,8 @@ class ParkingGame {
     if (!active) return;
 
     this.activeControlPointers.delete(pointerId);
-    const sameControlStillPressed = [...this.activeControlPointers.values()].some(({ name }) => name === active.name);
     const sameButtonStillPressed = [...this.activeControlPointers.values()].some(({ button }) => button === active.button);
-    this.controls[active.name] = sameControlStillPressed;
+    this.refreshControl(active.name);
     if (!sameButtonStillPressed) active.button.classList.remove("pressed");
 
     try {
@@ -587,7 +652,19 @@ class ParkingGame {
     } catch { /* The browser may already have cancelled the pointer. */ }
   }
 
+  private refreshControl(name: ControlName) {
+    let down = (name === "forward" && this.padForward) || (name === "reverse" && this.padReverse);
+    for (const held of this.heldKeys.values()) if (held === name) down = true;
+    for (const pointer of this.activeControlPointers.values()) if (pointer.name === name) down = true;
+    this.controls[name] = down;
+    if (name === "left" || name === "right") {
+      this.steeringInput.setDirectionalInput(this.controls.left || this.controls.right || this.gamepadSteer !== 0);
+    }
+  }
+
   private releaseControls() {
+    this.heldKeys.clear();
+    this.padForward = this.padReverse = false;
     this.gamepadSteer = 0;
     this.braking = false;
     this.steeringInput.stop();
@@ -652,8 +729,8 @@ class ParkingGame {
     const rear = roadsideCars.filter(o => o.x < level.zone.x).sort((a, b) => b.x - a.x)[0];
     const bumperGap = front && rear ? ((front.x - front.length / 2 - rear.x - rear.length / 2) / car.length).toFixed(1) : undefined;
     $("#scene-details").textContent = getLang() === "zh"
-      ? `${levelText.description} · 车位约 ${bayWidth} 车宽 × ${bayLength} 车长${bumperGap ? ` · 前后车净距约 ${bumperGap} 车长` : ""} · 通道约 ${aisle} 车宽`
-      : `${levelText.description} · Bay ≈ ${bayWidth} car widths × ${bayLength} car lengths${bumperGap ? ` · Gap between cars ≈ ${bumperGap} car lengths` : ""} · Aisle ≈ ${aisle} car widths`;
+      ? `${levelText.description}\n车位约 ${bayWidth} 车宽 × ${bayLength} 车长${bumperGap ? ` · 前后车净距约 ${bumperGap} 车长` : ""} · 通道约 ${aisle} 车宽`
+      : `${levelText.description}\nBay ≈ ${bayWidth} car widths × ${bayLength} car lengths${bumperGap ? ` · Gap between cars ≈ ${bumperGap} car lengths` : ""} · Aisle ≈ ${aisle} car widths`;
 
   }
 
@@ -661,7 +738,7 @@ class ParkingGame {
     if (this.guideLine) this.guideLine.visible = this.assists;
     if (this.guideArrow) this.guideArrow.visible = this.assists && !this.lesson;
     if (this.targetMaterial) {
-      this.targetMaterial.opacity = this.assists ? .25 : .065;
+      this.targetMaterial.opacity = this.assists ? .055 : .025;
       this.targetMaterial.emissiveIntensity = this.assists ? .65 : .12;
     }
   }
@@ -748,24 +825,30 @@ class ParkingGame {
 
   private buildLevel() {
     const level = this.currentLevel;
-    this.resetScene(level.night ? 0x02070c : level.garage ? 0x717975 : 0x8aa7a4, level.night ? 0x040b12 : level.garage ? 0x717975 : 0x879c97, level.garage ? .008 : level.night ? .025 : .011);
+    this.resetScene(level.night ? 0x02070c : level.garage ? 0x717975 : 0x8aa7a4, level.night ? 0x040b12 : level.garage ? 0x717975 : 0xc3daf2, level.garage ? .008 : level.night ? .025 : .019);
     this.addLighting(Boolean(level.night), Boolean(level.garage));
 
-    const groundMaterial = new THREE.MeshStandardMaterial({
-      color: level.garage ? 0x252a2a : level.night ? 0x172124 : 0x4e5a57,
-      roughness: level.rain ? .33 : .86,
-      metalness: level.rain ? .38 : .05,
-    });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(level.worldSize, level.worldSize), groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
-
+    // The textured asphalt already covers the entire training ground.
     this.addWorldDetails(level);
     this.obstacles = [...level.obstacles];
     this.obstacleMeshes = [];
     const parked = this.obstacles.filter(obstacle => obstacle.kind === "car");
-    if (parked.length) this.scene.add(instanceParkedCars(this.createCarModel(CARS[0], 0xffffff, true), parked, CARS[0]));
+    const smooth = this.renderOptions === RENDER_OPTIONS.balanced;
+    if (smooth && parked.length) {
+      this.scene.add(instanceParkedCars(trafficModel(CARS[0]), parked, CARS[0]));
+    } else {
+      for (const estate of [false, true]) {
+        const row = parked.filter((_, i) => (i % 3 === 1) === estate);
+        if (!row.length) continue;
+        const model = this.createCarModel(CARS[0], 0xffffff, true, estate);
+        this.scene.add(instanceParkedCars(model, row, CARS[0]));
+      }
+    }
+    if (this.renderOptions !== RENDER_OPTIONS.high) {
+      this.insetCar = trafficModel(this.currentCar, this.currentCar.color);
+      this.insetCar.visible = false;
+      this.scene.add(this.insetCar);
+    }
     for (const obstacle of this.obstacles) if (obstacle.kind !== "car") this.addObstacle(obstacle);
     this.addParkingZone(level);
 
@@ -784,6 +867,9 @@ class ParkingGame {
   }
 
   private resetScene(background: number, fogColor: number, fogDensity: number) {
+    this.mirrorViews.left.invalidate();
+    this.insetCar = undefined;
+    this.mirrorViews.right.invalidate();
     disposeSceneResources(this.scene);
     this.lessonGroup = undefined;
     this.lessonMarker = undefined;
@@ -794,6 +880,7 @@ class ParkingGame {
     this.frontWheels = [];
     this.brakeLights = [];
     this.cabinWheel = undefined;
+    this.cabinDisplay = undefined;
     this.cockpitPresentation = false;
     this.mirrorHousings = [];
     this.obstacles = [];
@@ -806,17 +893,27 @@ class ParkingGame {
   }
 
   private addLighting(night: boolean, garage: boolean) {
-    const hemisphere = new THREE.HemisphereLight(night ? 0x385273 : 0xdcebea, night ? 0x09100f : 0x29302d, night ? .65 : garage ? 1.15 : 1.8);
+    const hemisphere = new THREE.HemisphereLight(night ? 0x385273 : 0xe5efff, night ? 0x09100f : 0x898080, night ? .65 : garage ? 1.15 : 1.95);
     this.scene.add(hemisphere);
-    const sun = new THREE.DirectionalLight(night ? 0x7994ba : 0xfff1d8, night ? .55 : 2.15);
-    sun.position.set(-12, 22, -8);
+    const sun = new THREE.DirectionalLight(night ? 0x7994ba : 0xffe3bc, night ? .55 : 2.15);
+    const afternoon = !night && !garage && this.renderOptions.shadowSize > 0;
+    if (afternoon) {
+      sun.position.set(-18, 21, -16);
+      sun.color.set(0xffdfaa);
+      sun.intensity = 3.1;
+      hemisphere.intensity = 1.32;
+    } else sun.position.set(-16, 18, -10);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    const size = this.renderOptions.shadowSize || 1024;
+    sun.shadow.mapSize.set(size, size);
+    sun.shadow.camera.far = 90;
+    sun.shadow.normalBias = .016;
     sun.shadow.camera.left = -25;
     sun.shadow.camera.right = 25;
     sun.shadow.camera.top = 25;
     sun.shadow.camera.bottom = -25;
-    sun.shadow.bias = -.0008;
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -.00012;
     this.scene.add(sun);
     if (garage) {
       for (let x = -10; x <= 10; x += 5) {
@@ -828,25 +925,33 @@ class ParkingGame {
     }
   }
 
-  private createCarModel(config: CarConfig, color: number, simplified = false) {
+  private createCarModel(config: CarConfig, color: number, simplified = false, estate = false) {
     const group = new THREE.Group();
+    group.add(carShadow(config.width, config.length));
     group.name = `${config.id}-car-model`;
 
     const isSuv = config.id === "suv";
     const isSedan = config.id === "sedan";
     const paintColor = new THREE.Color(color);
-    const bodyMaterial = new THREE.MeshPhysicalMaterial({ color: paintColor, roughness: isSedan ? .32 : .2, metalness: .48, clearcoat: this.renderOptions.clearcoat, clearcoatRoughness: .16 });
-    const bodyShadeMaterial = new THREE.MeshPhysicalMaterial({ color: paintColor.clone().multiplyScalar(.72), roughness: .28, metalness: .42, clearcoat: this.renderOptions.clearcoat > 0 ? .48 : 0, clearcoatRoughness: .24 });
+    const envMap = !this.renderOptions.shadowSize && this.scene.background instanceof THREE.Texture ? this.scene.background : null;
+    // Keep the base colour visible when the sun reflects straight off the roof.
+    const bodyMaterial = new THREE.MeshPhysicalMaterial({
+      color: paintColor, envMap, envMapIntensity: .3, roughness: .51, metalness: .32,
+      specularIntensity: .65, clearcoat: this.renderOptions.clearcoat * .6, clearcoatRoughness: .41,
+    });
+    const bodyShadeMaterial = bodyMaterial.clone();
+    bodyShadeMaterial.color.multiplyScalar(.72);
+    bodyShadeMaterial.roughness = .55;
     bodyMaterial.userData.vehiclePaint = bodyShadeMaterial.userData.vehiclePaint = true;
     const trimMaterial = new THREE.MeshStandardMaterial({ color: 0x0d1315, roughness: .38, metalness: .35 });
     const softTrimMaterial = new THREE.MeshStandardMaterial({ color: 0x171e20, roughness: .78, metalness: .05 });
-    const glassMaterial = new THREE.MeshPhysicalMaterial({ color: 0x253e49, roughness: .08, metalness: .18, transparent: true, opacity: .72, transmission: this.renderOptions.transmission, thickness: .08 });
+    const glassMaterial = new THREE.MeshPhysicalMaterial({ color: 0x20364c, envMap, envMapIntensity: .38, roughness: .08, metalness: .18, transparent: true, opacity: .84, transmission: this.renderOptions.transmission, thickness: .08 });
     const tireMaterial = new THREE.MeshStandardMaterial({ color: 0x080a0b, roughness: .94, metalness: .02 });
     const rimMaterial = new THREE.MeshStandardMaterial({ color: 0xb9c2c5, roughness: .38, metalness: .35 });
     const brakeMaterial = new THREE.MeshStandardMaterial({ color: 0x30383a, roughness: .26, metalness: .85 });
     const caliperMaterial = new THREE.MeshStandardMaterial({ color: 0xd94338, roughness: .34, metalness: .32 });
     const chromeMaterial = new THREE.MeshStandardMaterial({ color: 0xc8d1d2, roughness: .15, metalness: .95 });
-    const interiorMaterial = new THREE.MeshStandardMaterial({ color: 0x111719, roughness: .82, metalness: .04 });
+    const interiorMaterial = new THREE.MeshStandardMaterial({ color: 0x273141, roughness: .82, metalness: .04 });
     const headlightMaterial = new THREE.MeshPhysicalMaterial({ color: 0xeefcff, emissive: 0xcff6ff, emissiveIntensity: 1.7, roughness: .08, metalness: .06, transparent: true, opacity: .94 });
     const runningLightMaterial = new THREE.MeshBasicMaterial({ color: 0xe9ffff });
     const amberMaterial = new THREE.MeshStandardMaterial({ color: 0xffb547, emissive: 0xff8a22, emissiveIntensity: 1.25, roughness: .18 });
@@ -861,7 +966,11 @@ class ParkingGame {
       return object;
     };
     const rounded = (width: number, height: number, depth: number, material: THREE.Material, radius = .05) => {
-      const mesh = new THREE.Mesh(new RoundedBoxGeometry(width, height, depth, simplified ? 2 : 4, radius), material);
+      // Thin lamps, vents and trim are only a few pixels wide in the mirrors.
+      const thin = Math.min(width, height, depth) < .05;
+      const geometry = thin && simplified ? new THREE.BoxGeometry(width, height, depth)
+        : new RoundedBoxGeometry(width, height, depth, simplified || thin ? 1 : 2, radius);
+      const mesh = new THREE.Mesh(geometry, material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       return mesh;
@@ -873,7 +982,7 @@ class ParkingGame {
     const shoulderHeight = isSuv ? .5 : .44;
     const shoulderY = isSuv ? .76 : .72;
     const cabin = cabinGeometry(config);
-    const frameMaterial = new THREE.MeshBasicMaterial({ color: 0x4e5b58 });
+    const frameMaterial = new THREE.MeshBasicMaterial({ color: 0x515967 });
     const { roofY, greenhouseBottom, greenhouseHeight, greenhouseWidth, greenhouseLength, greenhouseZ, hoodLength, hoodZ } = cabin;
     // The inner side wall and beltline must pass under both end pillars.
     // Independent length ratios left the C-pillar hanging beyond the door trim.
@@ -886,64 +995,98 @@ class ParkingGame {
 
     // Keep the underbody inboard; the visible sides must leave actual openings around the wheels.
     place(rounded(config.width * .66, .28, config.length * .91, bodyShadeMaterial, .08), 0, .52, 0);
-    const bodyLength = config.length * (isSedan ? .94 : .84);
-    let bodyGeometry: THREE.BufferGeometry = wheelArchBody(config.width, bodyLength,
-      shoulderY - shoulderHeight / 2, shoulderY + shoulderHeight / 2, config.wheelbase, wheelRadius);
-    if (isSedan) {
-      const original = bodyGeometry;
-      bodyGeometry = new TessellateModifier(.3, 4).modify(original);
-      original.dispose();
-      contourSedanBody(bodyGeometry, bodyLength, shoulderY - shoulderHeight / 2, shoulderY + shoulderHeight / 2, cabin);
-    }
-    const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
-    body.castShadow = body.receiveShadow = true;
-    group.add(body);
-    const hood = place(rounded(config.width * .9, cabin.hoodThickness, hoodLength, bodyMaterial, .065), 0, cabin.hoodTop - cabin.hoodThickness / 2, hoodZ);
-    if (isSedan) slopeHood(hood.geometry, hoodLength);
-    hood.userData.cockpitVisible = true;
-    place(rounded(config.width * .88, isSedan ? .15 : .16, trunkLength, bodyMaterial, .055), 0, isSuv ? 1.08 : .88, trunkZ);
+    const sculpted = isSedan;
+    if (sculpted) {
+      glassMaterial.opacity = .88;
+      glassMaterial.roughness = .17;
+      addSedanExterior(group, config, {
+        paint: bodyMaterial, trim: trimMaterial, window: glassMaterial, silver: rimMaterial,
+        light: headlightMaterial, tail: tailMaterialLeft, plate: plateMaterial,
+      }, this.renderOptions === RENDER_OPTIONS.high, estate);
+    } else {
+      const bodyLength = config.length * (isSedan ? .94 : .84);
+      let bodyGeometry: THREE.BufferGeometry = wheelArchBody(config.width, bodyLength,
+        shoulderY - shoulderHeight / 2, shoulderY + shoulderHeight / 2, config.wheelbase, wheelRadius);
+      if (isSedan) {
+        const original = bodyGeometry;
+        bodyGeometry = new TessellateModifier(simplified ? .65 : .3, simplified ? 2 : 4).modify(original);
+        original.dispose();
+        contourSedanBody(bodyGeometry, bodyLength, shoulderY - shoulderHeight / 2, shoulderY + shoulderHeight / 2, cabin);
+      }
+      const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+      body.castShadow = body.receiveShadow = true;
+      group.add(body);
+      const hood = place(rounded(config.width * .9, cabin.hoodThickness, hoodLength, bodyMaterial, .065), 0, cabin.hoodTop - cabin.hoodThickness / 2, hoodZ);
+      if (isSedan) slopeHood(hood.geometry, hoodLength);
+      hood.userData.cockpitVisible = true;
+      place(rounded(config.width * .88, isSedan ? .15 : .16, trunkLength, bodyMaterial, .055), 0, isSuv ? 1.08 : .88, trunkZ);
 
-    const greenhouse = rounded(greenhouseWidth, greenhouseHeight, greenhouseLength, glassMaterial, .105);
-    const glassPositions = greenhouse.geometry.getAttribute("position");
-    for (let i = 0; i < glassPositions.count; i++) {
-      const t = clamp(glassPositions.getY(i) / greenhouseHeight + .5, 0, 1);
-      glassPositions.setX(i, glassPositions.getX(i) * (1 - .08 * t));
-      const localZ = glassPositions.getZ(i);
-      const roofZ = cabin.roofZ - greenhouseZ + localZ / greenhouseLength * cabin.roofLength;
-      glassPositions.setZ(i, localZ + (roofZ - localZ) * t);
-      glassPositions.setY(i, glassPositions.getY(i) + (roofHeightAt(cabin, roofZ + greenhouseZ) - roofY) * t);
+      const greenhouse = rounded(greenhouseWidth, greenhouseHeight, greenhouseLength, glassMaterial, .105);
+      const glassPositions = greenhouse.geometry.getAttribute("position");
+      for (let i = 0; i < glassPositions.count; i++) {
+        const t = clamp(glassPositions.getY(i) / greenhouseHeight + .5, 0, 1);
+        glassPositions.setX(i, glassPositions.getX(i) * (1 - .08 * t));
+        const localZ = glassPositions.getZ(i);
+        const roofZ = cabin.roofZ - greenhouseZ + localZ / greenhouseLength * cabin.roofLength;
+        glassPositions.setZ(i, localZ + (roofZ - localZ) * t);
+        glassPositions.setY(i, glassPositions.getY(i) + (roofHeightAt(cabin, roofZ + greenhouseZ) - roofY) * t);
+      }
+      greenhouse.geometry.computeVertexNormals();
+      place(greenhouse, 0, greenhouseBottom + greenhouseHeight / 2, greenhouseZ);
+      const roof = rounded(greenhouseWidth * .93, .055, cabin.roofLength, bodyMaterial, .025);
+      bendRoof(roof.geometry, cabin, cabin.roofZ);
+      place(roof, 0, roofY, cabin.roofZ);
     }
-    greenhouse.geometry.computeVertexNormals();
-    place(greenhouse, 0, greenhouseBottom + greenhouseHeight / 2, greenhouseZ);
-    const roof = rounded(greenhouseWidth * .93, .055, cabin.roofLength, bodyMaterial, .025);
-    bendRoof(roof.geometry, cabin, cabin.roofZ);
-    place(roof, 0, roofY, cabin.roofZ);
 
     for (const side of [-1, 1]) {
       for (const z of [cabin.aPillarZ, cabin.bPillarZ, cabin.cPillarZ]) {
+        if (sculpted && simplified) continue;
         const pillar = new THREE.Mesh(pillarGeometry(cabin, side, z), z === cabin.bPillarZ ? trimMaterial : bodyMaterial);
+        if (sculpted) {
+          pillar.userData.cockpitOnly = true;
+          pillar.visible = false;
+        }
         pillar.userData.cockpitFrame = true;
         pillar.userData.cockpitMaterial = frameMaterial;
         pillar.userData.exteriorMaterial = pillar.material;
         group.add(pillar);
       }
+      if (sculpted && simplified) continue;
       const sill = place(rounded(.06, .055, doorLength, frameMaterial, .012), side * greenhouseWidth * .505, greenhouseBottom + .0125, doorCenterZ);
       sill.userData.cockpitFrame = true;
-    }
-
-    const bumperWidth = config.width * .9;
-    place(rounded(bumperWidth, .15, .13, trimMaterial, .035), 0, .47, config.length * .465);
-    place(rounded(bumperWidth, .16, .13, trimMaterial, .035), 0, .46, -config.length * .465);
-    place(rounded(config.width * .5, .19, .055, trimMaterial, .03), 0, .66, config.length * .473);
-    place(rounded(config.width * .52, .12, .055, softTrimMaterial, .025), 0, .57, -config.length * .476);
-
-    if (!simplified) {
-      for (let index = -1; index <= 1; index += 1) {
-        place(new THREE.Mesh(new THREE.BoxGeometry(config.width * .38, .018, .018), chromeMaterial), 0, .62 + index * .055, config.length * .504);
+      if (sculpted && !simplified) {
+        sill.userData.cockpitOnly = true;
+        sill.visible = false;
       }
-      place(rounded(config.width * .38, .055, .045, softTrimMaterial, .018), 0, .42, config.length * .493);
     }
 
+    const rear = -config.length * .49;
+    if (!sculpted) {
+      const bumperWidth = config.width * .94;
+      // Body-coloured fascias wrap the exposed ends of the wheel-arch shell.
+      for (const end of [-1, 1]) {
+        place(rounded(bumperWidth, .48, .36, bodyMaterial, .115), 0, .64, end * (config.length / 2 - .19));
+      }
+      place(rounded(bumperWidth * .93, .095, .045, trimMaterial, .025), 0, .792, rear - .046);
+      place(rounded(bumperWidth * .85, .018, .02, tailMaterialLeft, .007), 0, .79, rear - .07);
+      place(rounded(bumperWidth * .86, .11, .065, trimMaterial, .035), 0, .44, rear - .012);
+      place(rounded(bumperWidth * .78, .016, .025, rimMaterial, .006), 0, .485, rear - .05);
+      place(rounded(config.width * .48, .21, .045, trimMaterial, .022), 0, .62, -rear + .046);
+      place(rounded(bumperWidth, .15, .13, trimMaterial, .035), 0, .47, config.length * .465);
+      place(rounded(bumperWidth, .16, .13, trimMaterial, .035), 0, .46, -config.length * .465);
+      place(rounded(config.width * .5, .19, .055, trimMaterial, .03), 0, .66, config.length * .473);
+      place(rounded(config.width * .52, .12, .055, softTrimMaterial, .025), 0, .57, -config.length * .476);
+
+      if (!simplified) {
+        for (let index = -1; index <= 1; index += 1) {
+          place(new THREE.Mesh(new THREE.BoxGeometry(config.width * .38, .018, .018), chromeMaterial), 0, .62 + index * .055, config.length * .504);
+        }
+        place(rounded(config.width * .38, .055, .045, softTrimMaterial, .018), 0, .42, config.length * .493);
+      }
+    }
+
+    const lightWheel = this.inGame && this.renderOptions === RENDER_OPTIONS.balanced
+      ? rollingWheel(wheelRadius, wheelWidth) : null;
     for (const z of [layout.rearZ, layout.frontZ]) {
       for (const side of [-1, 1]) {
         const x = side * layout.track / 2;
@@ -953,8 +1096,17 @@ class ParkingGame {
         roll.userData.lateralOffset = x;
         roll.userData.front = z > 0;
         pivot.add(roll);
+        group.add(pivot);
+        if (!simplified) {
+          this.carWheels.push(roll);
+          if (z > 0) this.frontWheels.push(pivot);
+        }
+        if (lightWheel) {
+          roll.add(lightWheel.clone());
+          continue;
+        }
 
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, simplified ? 18 : 30, 2), tireMaterial);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, simplified ? 16 : 30, 1), tireMaterial);
         tire.rotation.z = Math.PI / 2;
         tire.castShadow = true;
         roll.add(tire);
@@ -974,6 +1126,14 @@ class ParkingGame {
         hub.position.x = faceX + side * .018;
         roll.add(hub);
 
+        if (simplified && sculpted) {
+          for (let i = 0; i < 5; i++) {
+            const spoke = new THREE.Mesh(new THREE.BoxGeometry(.025, .028, wheelRadius * 1.08), rimMaterial);
+            spoke.position.x = faceX + side * .018;
+            spoke.rotation.x = i / 5 * Math.PI;
+            roll.add(spoke);
+          }
+        }
         if (!simplified) {
           for (let spokeIndex = 0; spokeIndex < 5; spokeIndex += 1) {
             const spoke = new THREE.Mesh(new RoundedBoxGeometry(.035, wheelRadius * .11, wheelRadius * .76, 2, .012), rimMaterial);
@@ -992,37 +1152,34 @@ class ParkingGame {
           pivot.add(caliper);
         }
 
-        group.add(pivot);
+      }
+    }
+
+    if (!sculpted) {
+      const lightWidth = config.width * (isSuv ? .22 : .2);
+      for (const side of [-1, 1]) {
+        const lightX = side * config.width * .31;
+        place(rounded(lightWidth, isSuv ? .17 : .075, .055, headlightMaterial, .025), lightX, isSuv ? .88 : .82, config.length * .499);
         if (!simplified) {
-          this.carWheels.push(roll);
-          if (z > 0) this.frontWheels.push(pivot);
+          place(rounded(lightWidth * .72, .025, .018, runningLightMaterial, .009), lightX, isSuv ? .91 : .855, config.length * .506);
+          place(rounded(.055, .055, .024, amberMaterial, .014), lightX + side * lightWidth * .34, isSuv ? .84 : .79, config.length * .505);
         }
+
+        const tailMaterial = side < 0 ? tailMaterialLeft : tailMaterialRight;
+        place(rounded(config.width * .235, isSuv ? .2 : .065, .045, tailMaterial, .025), lightX, isSuv ? .9 : .8, rear - .065);
+        if (!simplified) place(rounded(config.width * .13, .028, .018, tailMaterial, .009), lightX, isSuv ? .94 : .85, -config.length * .505);
       }
-    }
+      if (!simplified) this.brakeLights.push(tailMaterialLeft, tailMaterialRight);
 
-    const lightWidth = config.width * (isSuv ? .22 : .2);
-    for (const side of [-1, 1]) {
-      const lightX = side * config.width * .31;
-      place(rounded(lightWidth, isSuv ? .17 : .145, .055, headlightMaterial, .025), lightX, isSuv ? .88 : .82, config.length * .474);
-      if (!simplified) {
-        place(rounded(lightWidth * .72, .025, .018, runningLightMaterial, .009), lightX, isSuv ? .91 : .855, config.length * .506);
-        place(rounded(.055, .055, .024, amberMaterial, .014), lightX + side * lightWidth * .34, isSuv ? .84 : .79, config.length * .505);
-      }
-
-      const tailMaterial = side < 0 ? tailMaterialLeft : tailMaterialRight;
-      place(rounded(config.width * .2, isSuv ? .2 : .16, .055, tailMaterial, .025), lightX, isSuv ? .9 : .82, -config.length * .474);
-      if (!simplified) place(rounded(config.width * .13, .028, .018, tailMaterial, .009), lightX, isSuv ? .94 : .85, -config.length * .505);
-    }
-    if (!simplified) this.brakeLights.push(tailMaterialLeft, tailMaterialRight);
-
-    const plateFrame = rounded(.52, .19, .045, trimMaterial, .025);
-    place(plateFrame, 0, .61, -config.length * .488);
-    place(rounded(.43, .12, .02, plateMaterial, .012), 0, .61, -config.length * .516);
-    if (!simplified) place(rounded(.4, .1, .02, plateMaterial, .01), 0, .62, config.length * .507);
+      const plateFrame = rounded(.52, .19, .045, trimMaterial, .025);
+      place(plateFrame, 0, .61, rear - .05);
+      place(rounded(.43, .12, .02, plateMaterial, .012), 0, .61, rear - .076);
+      if (!simplified) place(rounded(.4, .1, .02, plateMaterial, .01), 0, .62, config.length * .507);
+    } else if (!simplified) this.brakeLights.push(tailMaterialLeft);
 
     if (!simplified) {
-      const interiorDoorMaterial = new THREE.MeshStandardMaterial({ color: 0x465656, roughness: .85 });
-      const liningMaterial = new THREE.MeshBasicMaterial({ color: 0x65716e });
+      const interiorDoorMaterial = new THREE.MeshStandardMaterial({ color: 0x354153, roughness: .85 });
+      const liningMaterial = new THREE.MeshBasicMaterial({ color: 0x343c47 });
       const inside = <T extends THREE.Mesh>(mesh: T) => {
         mesh.userData.cockpitVisible = true;
         mesh.userData.cockpitOnly = true;
@@ -1032,18 +1189,18 @@ class ParkingGame {
       const lining = rounded(greenhouseWidth * .92, .035, cabin.roofLength, liningMaterial, .015);
       bendRoof(lining.geometry, cabin, cabin.roofZ);
       inside(place(lining, 0, roofY - .045, cabin.roofZ));
-      inside(place(rounded(greenhouseWidth * .96, .07, greenhouseLength * .95, interiorMaterial, .02), 0, greenhouseBottom - .42, greenhouseZ));
+      inside(place(rounded(greenhouseWidth * 1.04, .07, greenhouseLength, interiorMaterial, .02), 0, greenhouseBottom - .42, greenhouseZ));
       inside(place(rounded(greenhouseWidth * .95, .42, .05, interiorMaterial, .015), 0, greenhouseBottom - .19, cabin.dashboardZ + .14));
       inside(place(rounded(greenhouseWidth, .43, .06, interiorDoorMaterial, .02), 0, greenhouseBottom - .18, doorRearZ + .025));
       inside(place(rounded(.15, .2, greenhouseLength * .7, interiorDoorMaterial, .025), 0, greenhouseBottom - .26, greenhouseZ));
       const doorZPositions = [(cabin.aPillarZ + cabin.bPillarZ) / 2, (cabin.bPillarZ + cabin.cPillarZ) / 2];
       for (const side of [-1, 1]) {
         const skinX = side * config.width * (isSedan ? .477 : .502);
-        for (const z of doorZPositions) {
+        for (const z of sculpted ? [] : doorZPositions) {
           if (!isSedan) place(rounded(.024, .12, greenhouseLength * .42, bodyShadeMaterial, .012), skinX, shoulderY + shoulderHeight / 2 - .07, z);
           place(rounded(.035, .045, .2, chromeMaterial, .012), side * config.width * (isSedan ? .48 : .516), greenhouseBottom - .12, z - .15);
         }
-        for (const seamZ of isSedan ? [cabin.bPillarZ] : [cabin.aPillarZ, cabin.bPillarZ, cabin.cPillarZ]) {
+        for (const seamZ of sculpted ? [] : isSedan ? [cabin.bPillarZ] : [cabin.aPillarZ, cabin.bPillarZ, cabin.cPillarZ]) {
           place(new THREE.Mesh(new THREE.BoxGeometry(.012, isSedan ? .29 : .1, .01), trimMaterial), skinX, shoulderY + shoulderHeight / 2 - (isSedan ? .17 : .06), seamZ);
         }
         const mirrorY = greenhouseBottom + (isSuv ? .19 : .16);
@@ -1051,7 +1208,7 @@ class ParkingGame {
         this.mirrorHousings.push(place(rounded(.055, .12, .25, bodyMaterial, .035), side * config.width * .55, mirrorY, cabin.aPillarZ - .10));
         this.mirrorHousings.push(place(rounded(.018, .075, .16, glassMaterial, .015), side * config.width * .581, mirrorY, cabin.aPillarZ - .16));
         place(rounded(.06, .08, config.wheelbase - 2 * (wheelRadius + .07), softTrimMaterial, .02), side * (config.width / 2 - .035), .43, 0);
-        const innerDoor = place(rounded(.06, .43, doorLength, interiorDoorMaterial, .025), side * greenhouseWidth * .505, greenhouseBottom - .18, doorCenterZ);
+        const innerDoor = place(rounded(.09, .47, doorLength, interiorDoorMaterial, .025), side * greenhouseWidth * .505, greenhouseBottom - .20, doorCenterZ);
         innerDoor.userData.cockpitFrame = true;
         innerDoor.userData.cockpitOnly = true;
         innerDoor.visible = false;
@@ -1077,19 +1234,67 @@ class ParkingGame {
       }
       const dashboard = place(rounded(greenhouseWidth * .95, .14, .32, interiorMaterial, .035), 0, cabin.hoodTop - .055, cabin.dashboardZ);
       dashboard.userData.cockpitVisible = true;
-      const dashTrim = place(rounded(greenhouseWidth * .88, .018, .025, chromeMaterial, .008), 0, cabin.hoodTop + .055, cabin.dashboardZ - .12);
-      dashTrim.userData.cockpitVisible = true;
+      inside(place(rounded(greenhouseWidth * .94, .32, .26, interiorMaterial, .04), 0, cabin.hoodTop - .245, cabin.dashboardZ));
+      inside(place(rounded(greenhouseWidth * .91, .014, .018, rimMaterial, .006), 0, cabin.hoodTop - .108, cabin.dashboardZ - .157));
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          inside(place(rounded(.19, .008, .03, softTrimMaterial, .003), side * greenhouseWidth * .37, cabin.hoodTop - .045 - i * .013, cabin.dashboardZ - .155));
+        }
+      }
+      this.cabinDisplay = createCabinDisplay();
+      inside(place(rounded(.36, .155, .04, trimMaterial, .018), 0, cabin.hoodTop - .033, cabin.dashboardZ - .18));
+      inside(place(this.cabinDisplay.screen, 0, cabin.hoodTop - .033, cabin.dashboardZ - .201, 0, Math.PI));
       const eye = driverEyeLocal(config, this.viewSettings.driverSide);
       const wheel = new THREE.Group();
       wheel.add(new THREE.Mesh(new THREE.TorusGeometry(.17, .018, 10, 40), softTrimMaterial));
-      const hub = new THREE.Mesh(new THREE.SphereGeometry(.052, 16, 10), trimMaterial);
-      hub.scale.z = .4;
-      wheel.add(hub);
-      for (const angle of [0, Math.PI, -Math.PI / 2]) {
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(.13, .018, .015), rimMaterial);
-        spoke.position.set(Math.cos(angle) * .09, Math.sin(angle) * .09, 0);
-        spoke.rotation.z = angle;
-        wheel.add(spoke);
+      if (sculpted) {
+        const wheelPart = (mesh: THREE.Mesh, x: number, y: number, z: number, angle = 0) => {
+          mesh.position.set(x, y, z);
+          mesh.rotation.z = angle;
+          wheel.add(mesh);
+        };
+        const bezel = new THREE.Mesh(new THREE.TorusGeometry(.064, .003, 8, 48), rimMaterial);
+        wheelPart(bezel, 0, 0, -.024);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(.064, .069, .043, 48), interiorMaterial);
+        hub.rotation.x = Math.PI / 2;
+        wheelPart(hub, 0, 0, -.005);
+        wheelPart(rounded(.04,.005,.004,chromeMaterial,.002), 0, .012, -.028);
+        for (const side of [-1,1]) {
+          wheelPart(rounded(.124,.056,.026,softTrimMaterial,.012), side*.106,.006,0,side*.1);
+          wheelPart(rounded(.118,.006,.01,rimMaterial,.003), side*.105,-.018,-.014,side*.1);
+          wheelPart(rounded(.066,.032,.009,trimMaterial,.004), side*.105,.009,-.016,side*.1);
+          for (const dy of [-.006,.006]) {
+            wheelPart(rounded(.012,.002,.003,rimMaterial,.001), side*.096,.009+dy,-.022);
+          }
+          wheelPart(rounded(.019,.026,.009,rimMaterial,.004), side*.123,.011,-.021,side*.1);
+          wheelPart(rounded(.018,.13,.016,rimMaterial,.008), side*.028,-.109,0,-side*.22);
+          const x = side * .26;
+          inside(place(rounded(.13,.04,.025,softTrimMaterial,.01),x,cabin.hoodTop-.156,cabin.dashboardZ-.14));
+          for (let i = 0; i < 3; i++) {
+            inside(place(rounded(.004,.022,.008,rimMaterial,.002),x+(i-1)*.035,cabin.hoodTop-.156,cabin.dashboardZ-.154));
+          }
+        }
+        inside(place(rounded(.43,.095,.04,trimMaterial,.02),0,cabin.hoodTop-.164,cabin.dashboardZ-.15));
+        for (const x of [-.16,.16]) {
+          const dial = new THREE.Mesh(new THREE.CylinderGeometry(.034,.034,.028,32), rimMaterial);
+          inside(place(dial,x,cabin.hoodTop-.164,cabin.dashboardZ-.182,Math.PI/2));
+          const knob = new THREE.Mesh(new THREE.CylinderGeometry(.028,.028,.029,32), softTrimMaterial);
+          inside(place(knob,x,cabin.hoodTop-.164,cabin.dashboardZ-.185,Math.PI/2));
+        }
+        for (let i = -2; i <= 2; i++) {
+          inside(place(rounded(.038,.029,.014,softTrimMaterial,.005),i*.042,cabin.hoodTop-.164,cabin.dashboardZ-.175));
+          inside(place(rounded(.016,.003,.004,i === 0 ? tailMaterialLeft : rimMaterial,.001),i*.042,cabin.hoodTop-.164,cabin.dashboardZ-.183));
+        }
+      } else {
+        const hub = new THREE.Mesh(new THREE.SphereGeometry(.066, 24, 12), trimMaterial);
+        hub.scale.z = .4;
+        wheel.add(hub);
+        for (const angle of [0, Math.PI, -Math.PI / 2]) {
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(.135, .032, .02), rimMaterial);
+          spoke.position.set(Math.cos(angle) * .09, Math.sin(angle) * .09, 0);
+          spoke.rotation.z = angle;
+          wheel.add(spoke);
+        }
       }
       wheel.traverse((object) => { if (object instanceof THREE.Mesh) object.userData.cockpitVisible = true; });
       const wheelMount = new THREE.Group();
@@ -1106,20 +1311,14 @@ class ParkingGame {
       this.cabinWheel = wheelMount;
       wheelMount.userData.rotor = wheel;
 
-      const exhaustCount = isSedan || isSuv ? 2 : 1;
-      for (let index = 0; index < exhaustCount; index += 1) {
-        const exhaustX = exhaustCount === 1 ? config.width * .3 : (index === 0 ? -1 : 1) * config.width * .31;
-        const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .18, 12), chromeMaterial);
-        place(exhaust, exhaustX, .38, -config.length * .49, Math.PI / 2);
-      }
-
       if (isSuv) {
         for (const side of [-1, 1]) place(rounded(.045, .065, greenhouseLength * .82, trimMaterial, .018), side * greenhouseWidth * .34, roofY + .085, greenhouseZ);
         place(rounded(config.width * .92, .13, config.length * .17, softTrimMaterial, .035), 0, .58, -config.length * .37);
       }
 
-      const antenna = new THREE.Mesh(new THREE.ConeGeometry(.045, .12, 4), trimMaterial);
-      place(antenna, 0, roofY + .09, greenhouseZ - greenhouseLength * .24);
+      const antenna = new THREE.Mesh(new THREE.ConeGeometry(.034, .068, 8), bodyMaterial);
+      antenna.scale.z = 2.6;
+      place(antenna, 0, roofY + .048, greenhouseZ - greenhouseLength * .24, -.38);
     }
 
     return group;
@@ -1139,7 +1338,7 @@ class ParkingGame {
   }
 
   private addWorldDetails(level: LevelConfig) {
-    this.garageRoof = buildTrainingEnvironment(this.scene, level);
+    this.garageRoof = buildTrainingEnvironment(this.scene, level, this.renderOptions);
     this.updateGarageRoofVisibility();
   }
 
@@ -1181,8 +1380,8 @@ class ParkingGame {
     this.targetGroup.rotation.y = zone.rotation;
 
     this.targetMaterial = new THREE.MeshStandardMaterial({
-      color: 0xb9f34a,
-      emissive: 0xb9f34a,
+      color: 0x69efc3,
+      emissive: 0x69efc3,
       emissiveIntensity: .65,
       transparent: true,
       opacity: .25,
@@ -1192,6 +1391,15 @@ class ParkingGame {
     const fill = new THREE.Mesh(new THREE.PlaneGeometry(zone.width, zone.length), this.targetMaterial);
     fill.rotation.x = -Math.PI / 2;
     this.targetGroup.add(fill);
+    const corner = new THREE.MeshBasicMaterial({ color: 0x73ffd0, toneMapped: false });
+    for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      const x = side * (zone.width / 2 - .15), z = end * (zone.length / 2 - .15);
+      const across = new THREE.Mesh(new THREE.BoxGeometry(.42, .008, .085), corner);
+      const along = new THREE.Mesh(new THREE.BoxGeometry(.085, .008, .44), corner);
+      across.position.set(x - side * .1675, .009, z);
+      along.position.set(x, .009, z - end * .2625);
+      this.targetGroup.add(across, along);
+    }
     this.scene.add(this.targetGroup);
 
     const pathGeometry = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 28 }, () => new THREE.Vector3()));
@@ -1200,7 +1408,7 @@ class ParkingGame {
     this.scene.add(this.guideLine);
 
     this.guideArrow = new THREE.Group();
-    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(.45, 1.15, 4), new THREE.MeshStandardMaterial({ color: 0xb9f34a, emissive: 0xb9f34a, emissiveIntensity: 1.15 }));
+    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(.22, .42, 4), new THREE.MeshStandardMaterial({ color: 0x69efc3, emissive: 0x69efc3, emissiveIntensity: 1.15 }));
     arrowHead.rotation.x = Math.PI;
     this.guideArrow.add(arrowHead);
     this.guideArrow.position.set(zone.x, 2.25, zone.z);
@@ -1240,7 +1448,7 @@ class ParkingGame {
     this.persist();
   }
 
-  private openLesson() {
+  private openLesson(scene = this.currentLevel.id, space = this.spaceCondition, resume?: LessonCursor, variant = this.lesson?.variant) {
     if (this.lessonUI.open) return;
     this.lessonResume = this.inGame;
     this.releaseControls();
@@ -1248,21 +1456,21 @@ class ParkingGame {
     if (this.ui.settings.open) { this.settingsResume = false; this.ui.settings.close(); }
     this.updateViewPresentation();
     const available = this.currentCar.id === "sedan";
-    this.lessonUI.show(available, this.inGame, this.currentLevel.id, this.spaceCondition);
+    const step = this.lesson ? Math.min(this.lessonStep, this.lesson.segments.length - 1) : 0;
+    this.lessonUI.show(available, this.inGame, scene, space, resume ?? lessonCursor(step), variant);
   }
 
   private closeLesson() {
     if (this.lessonStarting) { this.lessonStarting = false; this.lessonResume = false; return; }
     if (this.lessonResume && this.inGame) {
       this.paused = false;
-      this.clock.getDelta();
       this.resetPresentation();
     }
     this.lessonResume = false;
     this.updateViewPresentation();
   }
 
-  private startLesson() {
+  private startLesson(step = this.lessonUI.open ? (this.lessonUI.singleStep ? this.lessonUI.playback.step : undefined) : this.drill?.step) {
     const space = this.lessonUI.open ? this.lessonUI.selectedSpace : this.spaceCondition;
     const variant = this.lessonUI.open ? this.lessonUI.selectedVariant : this.lesson?.variant;
     if (this.lessonUI.open) this.selectedLevel = LEVELS.findIndex(level => level.id === this.lessonUI.scene);
@@ -1271,8 +1479,10 @@ class ParkingGame {
     if (space !== this.spaceCondition) this.applySpaceCondition(space);
     this.startRun();
     this.lesson = sceneLesson(this.currentLevel.id, this.spaceCondition, variant);
-    this.lessonStep = 0;
-    Object.assign(this.state, this.lesson.start, { speed: 0, hold: 0, parked: false });
+    this.lessonStep = step ?? 0;
+    if (step !== undefined) this.drill = { step, complete: false };
+    const start = this.lesson.segments[this.lessonStep].points[0];
+    Object.assign(this.state, start, { steer: 0, speed: 0, hold: 0, parked: false });
     this.steeringInput.reset();
     this.resetPresentation();
     this.addLessonPath();
@@ -1282,7 +1492,8 @@ class ParkingGame {
 
   private startDemo() {
     if (!this.lessonUI.open) return;
-    const snapshot = { inGame: this.inGame, state: { ...this.state }, camera: this.cameraMode, primaryCamera: this.primaryCameraMode, space: this.spaceCondition, selectedLevel: this.selectedLevel, lesson: this.lesson, lessonStep: this.lessonStep };
+    const snapshot = { inGame: this.inGame, state: { ...this.state }, camera: this.cameraMode, primaryCamera: this.primaryCameraMode, space: this.spaceCondition, selectedLevel: this.selectedLevel, lesson: this.lesson, lessonStep: this.lessonStep, drill: this.drill, views: this.viewSettings };
+    const cursor = this.lessonUI.playback;
     const demoSpace = this.lessonUI.selectedSpace;
     const variant = this.lessonUI.selectedVariant;
     this.selectedLevel = LEVELS.findIndex(level => level.id === this.lessonUI.scene);
@@ -1291,10 +1502,15 @@ class ParkingGame {
     this.lessonUI.close();
     this.spaceCondition = demoSpace;
     this.startRun(false);
-    this.demo = { snapshot, playing: true, progress: 0, pauseFor: 0 };
+    this.demo = { snapshot, ...cursor, playing: cursor.playing || cursor.progress === 0 };
+    this.viewSettings = { ...snapshot.views, mirrors: true, overview: true, rearCamera: false };
+    this.switchCamera(3, true);
+    const controls = $("#demo-options");
+    controls.innerHTML = playbackOptions(getLang() === "zh");
+    bindPlaybackOptions(controls, this.demo);
     this.ui.app.classList.add("is-demo");
     this.lesson = sceneLesson(this.currentLevel.id, this.spaceCondition, variant);
-    this.lessonStep = 0;
+    this.lessonStep = cursor.step;
     this.addLessonPath();
     this.applyDemoPose(0);
     this.updateDriveUI();
@@ -1303,7 +1519,7 @@ class ParkingGame {
 
   private seekDemo(direction: number) {
     if (!this.demo || !this.lesson) return;
-    this.lessonStep = Math.max(0, Math.min(this.lesson.segments.length - 1, this.lessonStep + direction));
+    this.demo.step = Math.max(0, Math.min(this.lesson.segments.length - 1, this.lessonStep + direction));
     this.demo.progress = 0;
     this.demo.pauseFor = 0;
     this.demo.playing = false;
@@ -1314,15 +1530,13 @@ class ParkingGame {
   private applyDemoPose(delta: number) {
     if (!this.demo || !this.lesson) return;
     const demo = this.demo;
-    let moving = demo.playing && demo.pauseFor <= 0;
-    if (demo.playing && demo.pauseFor > 0) demo.pauseFor = Math.max(0, demo.pauseFor - delta);
-    if (moving) demo.progress += delta * LESSON_PLAYBACK_SPEED / this.lesson.segments[this.lessonStep].duration;
-    if (demo.progress >= 1) {
-      if (this.lessonStep < this.lesson.segments.length - 1) { this.lessonStep++; demo.progress = 0; demo.pauseFor = 1 / LESSON_PLAYBACK_SPEED; }
-      else { demo.progress = 1; demo.playing = false; }
-      moving = false;
-      this.renderLessonCoach(true);
-    }
+    const previous = demo.progress;
+    if (delta > 0) advancePlayback(demo, this.lesson, delta);
+    this.lessonStep = demo.step;
+    const moving = demo.playing && demo.progress > previous && demo.progress < 1;
+    const slider = document.querySelector<HTMLInputElement>("#demo-progress")!;
+    if (slider.valueAsNumber !== Math.round(demo.progress * 1000)) slider.valueAsNumber = Math.round(demo.progress * 1000);
+    this.renderLessonCoach();
     const before = this.state;
     const point = sampleLesson(this.lesson.segments[this.lessonStep], demo.progress);
     if (!demo.playing && demo.progress >= 1 && this.lessonStep === this.lesson.segments.length - 1) point.steer = 0;
@@ -1339,6 +1553,10 @@ class ParkingGame {
     if (!this.demo) return;
     const snapshot = this.demo.snapshot;
     this.demo = undefined;
+    this.viewSettings = snapshot.views;
+    this.cameraMode = snapshot.camera;
+    this.primaryCameraMode = snapshot.primaryCamera;
+    this.insetRects.clear();
     this.ui.app.classList.remove("is-demo");
     this.clearLesson();
     this.releaseControls();
@@ -1356,10 +1574,10 @@ class ParkingGame {
       this.steeringInput.syncClassic(this.state.steer, true);
       this.resetPresentation();
       this.lesson = snapshot.lesson;
+      this.drill = snapshot.drill;
       this.lessonStep = snapshot.lessonStep;
       if (this.lesson) { this.addLessonPath(); this.renderLessonCoach(true); }
       this.paused = false;
-      this.clock.getDelta();
       this.updateGearUI();
     }
     this.updateDriveUI();
@@ -1367,6 +1585,7 @@ class ParkingGame {
 
   private clearLesson() {
     this.lesson = undefined;
+    this.drill = undefined;
     this.lessonStatus = "";
     $("#lesson-coach").hidden = true;
     if (this.lessonGroup) {
@@ -1397,7 +1616,7 @@ class ParkingGame {
       }
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-      const material = new THREE.MeshBasicMaterial({ color: segment.points[0].gear > 0 ? 0xb9f34a : 0x55d8e7, side: THREE.DoubleSide, transparent: true, opacity: .92, depthWrite: false });
+      const material = new THREE.MeshBasicMaterial({ color: segment.points[0].gear > 0 ? 0x69efc3 : 0x55d8e7, side: THREE.DoubleSide, transparent: true, opacity: .92, depthWrite: false });
       this.lessonGroup!.add(new THREE.Mesh(geometry, material));
     });
     this.lessonMarker = new THREE.Group();
@@ -1432,7 +1651,12 @@ class ParkingGame {
 
   private updateLesson() {
     if (!this.lesson) return;
-    this.lessonStep = nextLessonStep(this.lesson, this.lessonStep, this.state, this.state.speed, this.state.parked);
+    if (this.drill?.complete && Math.abs(this.state.speed) < .05) return;
+    if (this.drill) {
+      const segment = this.lesson.segments[this.lessonStep];
+      const final = this.lessonStep === this.lesson.segments.length - 1;
+      this.drill.complete = drillCue(segment, this.state, this.state.speed) === "complete" && (!final || this.state.parked);
+    } else this.lessonStep = nextLessonStep(this.lesson, this.lessonStep, this.state, this.state.speed, this.state.parked);
     this.updateLessonPath();
     this.renderLessonCoach();
   }
@@ -1441,13 +1665,14 @@ class ParkingGame {
     if (!this.lesson) return;
     const zh = getLang() === "zh";
     const offRoute = !this.demo && this.lessonStep < this.lesson.segments.length && lessonDistance(this.lesson.segments[this.lessonStep], this.state) > 1.15;
-    const status = `${this.lessonStep}:${offRoute}:${zh}:${this.demo?.playing}`;
+    const cue = this.drill ? drillCue(this.lesson.segments[this.lessonStep], this.state, this.state.speed) : undefined;
+    const status = `${this.lessonStep}:${offRoute}:${zh}:${this.demo?.playing}:${this.demo?.progress === 1}:${this.drill?.complete}:${cue}`;
     if (!force && this.lessonStatus === status) return;
     this.lessonStatus = status;
     const steps = lessonSteps(this.currentLevel.id, this.spaceCondition, getLang(), this.lesson.variant);
     const titles: string[] = [...steps.map(step => step.title), zh ? "停稳入位" : "Parked"];
-    const details: string[] = [...steps.map(step => `${step.action} ${step.look}`), zh ? "可以继续调整，或退出引导自由练习。" : "Continue adjusting or leave the guide to practice freely."];
-    if (!this.demo && this.driveMode === "pedals" && this.lessonStep > 0 && this.lessonStep < this.lesson.segments.length) {
+    const details: string[] = [...steps.map(step => `${step.action} ${step.look}`), zh ? "已经停好了。可以再挪一点，或退出跟练。" : "Continue adjusting or leave the guide to practice freely."];
+    if (!this.demo && !this.drill && this.driveMode === "pedals" && this.lessonStep > 0 && this.lessonStep < this.lesson.segments.length) {
       const gear = this.lesson.segments[this.lessonStep].points[0].gear;
       const previousGear = this.lesson.segments[this.lessonStep - 1].points[0].gear;
       if (gear !== previousGear) details[this.lessonStep] = (zh ? `停稳后按 R 切换${gear < 0 ? "倒挡" : "前进挡"}，再用 W 缓慢行驶。 ` : `Stop, press R for ${gear < 0 ? "reverse" : "drive"}, then use W gently. `) + details[this.lessonStep];
@@ -1455,20 +1680,51 @@ class ParkingGame {
     const panel = $("#lesson-coach");
     panel.hidden = false;
     const count = this.lesson.segments.length;
-    panel.querySelector("small")!.textContent = this.demo ? (zh ? `3D 操作演示 · ${this.lessonStep + 1} / ${count}` : `3D DEMONSTRATION · ${this.lessonStep + 1} / ${count}`) : zh ? `引导练习 · ${Math.min(this.lessonStep + 1, count)} / ${count}` : `GUIDED PRACTICE · ${Math.min(this.lessonStep + 1, count)} / ${count}`;
+    panel.querySelector("small")!.textContent = this.demo ? (zh ? `3D 操作演示 · ${this.lessonStep + 1} / ${count}` : `3D DEMONSTRATION · ${this.lessonStep + 1} / ${count}`) : zh ? `跟练 · ${Math.min(this.lessonStep + 1, count)} / ${count}` : `GUIDED PRACTICE · ${Math.min(this.lessonStep + 1, count)} / ${count}`;
     panel.querySelector("strong")!.textContent = titles[this.lessonStep];
-    panel.querySelector("p")!.textContent = offRoute ? (zh ? "已偏离示例路线，停下观察；可以调整回路线，或重新开始。" : "You are away from the example path. Stop and adjust, or restart.") : details[this.lessonStep];
+    panel.querySelector("p")!.textContent = offRoute ? (zh ? "偏离路线了。先停下，按 1 打开俯视窗，看看车身离路线有多远。" : "You are away from the example path. Stop and adjust, or restart.") : details[this.lessonStep];
     $("#lesson-restart").hidden = Boolean(this.demo);
     for (const id of ["#demo-prev", "#demo-play", "#demo-next"]) $(id).hidden = !this.demo;
     $("#demo-prev").textContent = zh ? "上一步" : "Previous";
     $("#demo-next").textContent = zh ? "下一步" : "Next";
     $("#demo-play").textContent = this.demo?.playing ? (zh ? "暂停" : "Pause") : (zh ? "播放" : "Play");
     $("#lesson-restart").textContent = zh ? "重新开始" : "Restart";
-    $("#lesson-exit").textContent = this.demo ? (zh ? "退出演示" : "Exit demo") : (zh ? "退出引导" : "Exit guide");
+    $("#lesson-exit").textContent = this.demo ? (zh ? "退出演示" : "Exit demo") : (zh ? "退出跟练" : "Exit guide");
+    $("#demo-tools").hidden = $("#demo-guide").hidden = !this.demo;
+    $("#drill-next").hidden = !this.drill || this.lessonStep >= count - 1;
+    if (this.demo) {
+      $("#demo-prev").toggleAttribute("disabled", this.lessonStep === 0);
+      $("#demo-next").toggleAttribute("disabled", this.lessonStep === count - 1);
+      $("#demo-guide").textContent = zh ? "回到图解" : "Diagram";
+      $("#demo-progress").setAttribute("aria-label", zh ? "当前动作进度" : "Step progress");
+      if (!this.demo.playing && this.demo.progress >= 1) {
+        const continues = this.demo.mode === "route" && this.lessonStep < count - 1;
+        $("#demo-play").textContent = continues ? (zh ? "继续" : "Continue") : (zh ? "重播" : "Replay");
+      }
+    }
+    if (this.drill) {
+      panel.querySelector("small")!.textContent = (zh ? "单步练习 · " : "Single step · ") + `${this.lessonStep + 1} / ${count}`;
+      $("#lesson-restart").textContent = zh ? "重练这步" : "Retry step";
+      $("#drill-next").textContent = zh ? "练下一步" : "Next step";
+      if (this.drill.complete) {
+        panel.querySelector("strong")!.textContent = zh ? "这一步停对了" : "Step complete";
+        panel.querySelector("p")!.textContent = zh ? "按 1 查看俯视窗，对照后视镜看看现在的车身位置。" : "Press 1 for an overhead view and compare it with the mirrors.";
+      } else if (cue && cue !== "drive") {
+        const prompts = {
+          slow: zh ? "快到轮廓线了，放慢车速。" : "Approaching the outline. Slow down.",
+          stop: zh ? "车身已对齐，现在停车。" : "You’re lined up. Stop here.",
+          angle: zh ? "位置接近了，但车身还有点斜。对照轮廓线看车头朝向。" : "Close to the target, but still at an angle. Check the nose against the outline.",
+          direction: zh ? "方向反了，先停下再换向。" : "Moving the wrong way. Stop before changing direction.",
+          complete: zh ? "保持停稳，确认车身都在车位内。" : "Stay still and check that the car is inside the bay.",
+        };
+        panel.querySelector("p")!.textContent = prompts[cue];
+      }
+    }
   }
 
   private openSettings() {
     if (this.ui.settings.open) return;
+    this.refreshQualityUI();
     this.settingsResume = this.inGame && !this.paused;
     if (this.settingsResume) this.paused = true;
     this.releaseControls();
@@ -1532,7 +1788,7 @@ class ParkingGame {
 
   private toggleObservation(key: "overview" | "rearCamera" | "mirrors") {
     this.viewSettings[key] = !this.viewSettings[key];
-    try { localStorage.setItem("park-shift-view-settings", JSON.stringify(this.viewSettings)); } catch { /* Storage can be disabled. */ }
+    if (!this.demo) try { localStorage.setItem("park-shift-view-settings", JSON.stringify(this.viewSettings)); } catch { /* Storage can be disabled. */ }
     this.insetRects.clear();
     this.updateViewPresentation();
   }
@@ -1588,7 +1844,28 @@ class ParkingGame {
     const pedals = this.driveMode === "pedals";
     this.ui.app.classList.toggle("drive-direct", !pedals);
     const copy = m().driving;
-    $("#shortcut-strip").textContent = this.demo ? (getLang() === "zh" ? "3D 演示 · Tab 视角 · Q/E 左右视角 · 1 俯视小窗 · 2 倒车影像 · 3 后视镜 · Esc 退出演示" : "3D demo · Tab view · Q/E side views · 1 overhead · 2 rear camera · 3 mirrors · Esc exit") : (pedals ? m().garage.controls : copy.controls) + " · " + m().settings.shortcutExtra;
+    const zh = getLang() === "zh";
+    const strip = $("#shortcut-strip");
+    strip.setAttribute("aria-label", zh ? "快捷键" : "Keyboard shortcuts");
+    const driving = [
+      ["W S", pedals ? "油门 / 刹车" : "前进 / 倒车", pedals ? "Gas / brake" : "Drive / reverse", "↑ ↓"],
+      ["A D", "转向", "Steer", "← →"], ["Space", "急刹", "Brake"],
+      ...(pedals ? [["R", "换挡", "Gear"]] : []),
+      ...(this.steeringInput.isClassic ? [] : [["X", "接管 / 松手", "Grab / release"], ["Z", "回正", "Center"]]),
+      ["Esc", "设置", "Settings"],
+    ];
+    const views = [
+      ["Tab", "视角", "View"], ["Q E", "看两侧", "Look"],
+      ["1", "俯视窗", "Overhead"], ["2", "倒车影像", "Rear cam"],
+      ["3", "后视镜", "Mirrors"], ["H", "辅助线", "Guides"],
+      ...(this.demo ? [["Esc", "退出演示", "Exit demo"]] : [["K", "保存", "Save"], ["L", "加载", "Load"]]),
+    ];
+    const rows = this.demo ? [views] : [driving, views];
+    strip.innerHTML = rows.map(row => '<div>' + row.map(([key, cn, en, alt]) =>
+      `<span><kbd>${key}</kbd>${alt ? `<kbd class="alternate">${alt}</kbd>` : ""}${zh ? cn : en}</span>`
+    ).join("") + '</div>').join("");
+    $("#settings-shortcuts").textContent = rows.flat().map(([key, cn, en, alt]) =>
+      `${key}${alt ? " / " + alt : ""} ${zh ? cn : en}`).join(" · ");
     for (const [name, label] of [["forward", pedals ? m().mobile.throttle : m().mobile.forward], ["reverse", pedals ? m().mobile.brake : m().mobile.reverse], ["handbrake", copy.emergency]] as const) {
       const button = $<HTMLButtonElement>(`[data-control="${name}"]`);
       button.setAttribute("aria-label", label);
@@ -1615,7 +1892,67 @@ class ParkingGame {
     this.toastTimeout = window.setTimeout(() => this.ui.toast.classList.remove("visible"), danger ? 2200 : 1800);
   }
 
+  private qualityName(quality: Quality) {
+    const copy = m().chrome;
+    return { balanced: copy.qualityBalanced, medium: copy.qualityMedium, high: copy.qualityHigh }[quality].split(" · ")[0];
+  }
+
+  private refreshQualityUI() {
+    const copy = m().chrome;
+    const current = qualityKey($<HTMLSelectElement>("#render-quality").value);
+    const suggestion = this.advisor.suggestion;
+    $("#garage-quality").textContent = copy.quality + " · " + this.qualityName(current);
+    $("#settings-button").classList.toggle("has-quality-tip", !!suggestion);
+    const status = $("#quality-status");
+    status.hidden = !this.hints.checked;
+    status.textContent = this.advisor.fps ? fill(copy.qualityCurrent, { fps: this.advisor.fps }) : copy.qualityWait;
+    $("#quality-apply").hidden = !suggestion;
+    if (!suggestion) {
+      this.qualityTip.hidden = true;
+      this.tipShownAt = 0;
+      this.stoppedMs = 0;
+      return;
+    }
+    const { target, upgrade, fps } = suggestion;
+    const action = fill(upgrade ? copy.qualityTry : copy.qualityChange, { quality: this.qualityName(target) });
+    const title = !upgrade ? copy.qualitySlow : target === "medium" ? copy.qualityShadows : copy.qualityDetail;
+    $("#quality-tip-title").textContent = title;
+    $("#quality-tip-body").textContent = this.qualityName(current) + " · " + fill(copy.qualityCurrent, { fps });
+    $("#quality-switch-now").textContent = $("#quality-apply").textContent = action;
+    status.textContent = fill(copy.qualityCurrent, { fps }) + " · " + title;
+  }
+
+  private updateQualityAdvice(time: number, ms: number) {
+    if (!this.hints.checked) return;
+    const driving = this.inGame && !this.paused && !this.demo && !this.lessonUI.open && !document.hidden;
+    const moving = Math.abs(this.state.speed) > .01;
+    if (driving && moving) {
+      const previous = this.advisor.suggestion;
+      this.advisor.sample(ms, this.smoothResolution.reduced);
+      if (previous?.target !== this.advisor.suggestion?.target) this.refreshQualityUI();
+    }
+    if (!this.advisor.suggestion) return;
+    if (!driving || moving || document.pointerLockElement || this.ui.toast.classList.contains("visible")) {
+      this.stoppedMs = 0;
+      this.qualityTip.hidden = true;
+      return;
+    }
+    this.stoppedMs += ms;
+    if (!this.tipShownAt && this.stoppedMs >= 800) {
+      const { upgrade, target } = this.advisor.suggestion;
+      const key = (upgrade ? "up/" : "down/") + target;
+      if (this.shownAdvice.has(key)) return;
+      this.shownAdvice.add(key);
+      this.refreshQualityUI();
+      this.tipShownAt = time;
+      this.qualityTip.hidden = false;
+    }
+    if (this.tipShownAt && time - this.tipShownAt > 12000) this.qualityTip.hidden = true;
+  }
+
   private resetPresentation() {
+    this.lastFrame = 0;
+    this.smoothResolution.resetSamples();
     this.accumulator = 0;
     this.presentation.capture(this.state);
     this.visualMotion = this.presentation.sample(this.state, 1);
@@ -1625,16 +1962,21 @@ class ParkingGame {
     this.frameRequest = 0;
     if (document.hidden) return;
     this.frameRequest = requestAnimationFrame(this.frame);
-    // Avoid spending GPU time at 120/144 Hz, in idle menus, or behind a paused session.
-    const targetFPS = this.paused ? 15 : this.inGame ? 60 : 30;
+    // Smooth follows high-refresh displays; physics still runs at PHYSICS_STEP.
+    const driveFPS = this.renderOptions === RENDER_OPTIONS.balanced ? 144 : 60;
+    const targetFPS = this.paused ? 15 : this.inGame ? driveFPS : 30;
     if (!this.framePacer.shouldRender(time, targetFPS)) return;
-    const frameDelta = Math.max(0, this.clock.getDelta());
+    const frameDelta = this.lastFrame ? Math.max(0, (time - this.lastFrame) / 1000) : 0;
     const delta = Math.min(frameDelta, .05);
-    if (!this.lastFrame) this.lastFrame = time;
+    this.updateQualityAdvice(time, frameDelta * 1000);
+    if (this.renderOptions === RENDER_OPTIONS.balanced && this.inGame && !this.paused && Math.abs(this.state.speed) > .01) {
+      if (this.smoothResolution.sample(frameDelta * 1000)) this.updatePixelRatio();
+    } else this.smoothResolution.resetSamples();
 
     if (this.inGame && !this.paused) {
       if (this.demo) this.applyDemoPose(delta);
       else {
+        this.pollGamepad();
         this.accumulator += delta;
         while (this.accumulator >= PHYSICS_STEP) {
           this.presentation.capture(this.state);
@@ -1642,7 +1984,6 @@ class ParkingGame {
           this.accumulator -= PHYSICS_STEP;
         }
         this.visualMotion = this.presentation.sample(this.state, this.accumulator / PHYSICS_STEP);
-        this.pollGamepad();
       }
       this.updateHUD(time);
       if (!this.demo) this.updateLesson();
@@ -1674,8 +2015,7 @@ class ParkingGame {
     this.renderer.setViewport(0, 0, innerWidth, innerHeight);
     this.renderer.render(this.scene, this.camera);
     if (this.isRearViewActive()) this.renderRearView();
-    if (this.inGame && !this.paused && this.viewSettings.mirrors) this.renderSideMirrors();
-    if (this.isOverviewActive()) this.renderOverview();
+    if (this.inGame && !this.paused) this.renderDrivingInsets();
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, innerWidth, innerHeight);
     this.lastFrame = time;
@@ -1711,10 +2051,33 @@ class ParkingGame {
     this.renderer.setScissorTest(false);
   }
 
+  private renderDrivingInsets() {
+    const overview = this.isOverviewActive();
+    if (!this.viewSettings.mirrors && !overview) return;
+    // Both insets need an exterior even when the main camera is inside the car.
+    if (this.insetCar) {
+      this.insetCar.position.copy(this.carGroup.position);
+      this.insetCar.quaternion.copy(this.carGroup.quaternion);
+      this.insetCar.visible = true;
+      this.carGroup.visible = false;
+    } else if (this.cockpitPresentation) this.setCarViewVisibility(false);
+    try {
+      if (this.viewSettings.mirrors) this.renderSideMirrors();
+      if (overview) this.renderOverview();
+    } finally {
+      if (this.insetCar) {
+        this.insetCar.visible = false;
+        this.carGroup.visible = true;
+      } else if (this.cockpitPresentation) this.setCarViewVisibility(true);
+    }
+  }
+
   private renderSideMirrors() {
-    // Main cockpit rendering hides the body; mirrors need that same body as a reference.
-    const cockpit = this.cockpitPresentation;
-    if (cockpit) this.setCarViewVisibility(false);
+    // Never decimate moving views. Only reuse the two textures at rest.
+    const { x, z, heading, speed } = this.visualMotion;
+    const key = this.renderOptions === RENDER_OPTIONS.balanced && speed === 0 && !this.demo && !this.state.hold
+      ? [x, z, heading, this.state.steer, this.braking, this.assists, this.targetMaterial?.opacity].join("/")
+      : undefined;
     // A mirror must not render its own housing in the reflected field of view.
     const housingVisibility = this.mirrorHousings.map(mesh => mesh.visible);
     this.mirrorHousings.forEach(mesh => { mesh.visible = false; });
@@ -1739,12 +2102,11 @@ class ParkingGame {
         const view = this.mirrorViews[side];
         const camera = view.camera;
         configureSideMirror(camera, side, this.visualMotion, this.currentCar, width / height);
-        view.render(this.renderer, this.scene, Math.round(rect.left + inset), Math.round(innerHeight - rect.bottom + inset), width, height);
+        view.render(this.renderer, this.scene, Math.round(rect.left + inset), Math.round(innerHeight - rect.bottom + inset), width, height, key);
       }
     } finally {
       this.renderer.setScissorTest(false);
       this.mirrorHousings.forEach((mesh, index) => { mesh.visible = housingVisibility[index]; });
-      if (cockpit) this.setCarViewVisibility(true);
       if (this.garageRoof) this.garageRoof.visible = roofVisible!;
       if (this.guideLine) this.guideLine.visible = guideVisible!;
       if (this.guideArrow) this.guideArrow.visible = arrowVisible!;
@@ -1759,9 +2121,11 @@ class ParkingGame {
     const width = Math.round(rect.width - inset * 2), height = Math.round(rect.height - inset * 2);
     if (width < 8 || height < 8) return;
     configureOverview(this.overviewCamera, this.visualMotion, width / height);
-    const cockpit = this.cockpitPresentation;
-    if (cockpit) this.setCarViewVisibility(false);
     const roofVisible = this.garageRoof?.visible;
+    // Keep the same shader variant across all cameras.
+    const fog = this.scene.fog instanceof THREE.FogExp2 ? this.scene.fog : null;
+    const density = fog?.density;
+    if (fog) fog.density = 0;
     if (this.garageRoof) this.garageRoof.visible = false;
     this.renderer.shadowMap.needsUpdate = false;
     try {
@@ -1771,8 +2135,8 @@ class ParkingGame {
       this.renderer.setScissorTest(true);
       this.renderer.render(this.scene, this.overviewCamera);
     } finally {
+      if (fog) fog.density = density!;
       this.renderer.setScissorTest(false);
-      if (cockpit) this.setCarViewVisibility(true);
       if (this.garageRoof) this.garageRoof.visible = roofVisible!;
     }
   }
@@ -1872,8 +2236,8 @@ class ParkingGame {
       state.hold += dt;
       const progress = clamp(state.hold / 1.5, 0, 1);
       if (this.targetMaterial) {
-        this.targetMaterial.color.set(0xb9f34a);
-        this.targetMaterial.emissive.set(0xb9f34a);
+        this.targetMaterial.color.set(0x69efc3);
+        this.targetMaterial.emissive.set(0x69efc3);
         this.targetMaterial.opacity = .24 + progress * .25;
         this.targetMaterial.emissiveIntensity = .8 + progress * 1.2;
       }
@@ -1886,8 +2250,8 @@ class ParkingGame {
       state.hold = 0;
       state.parked = false;
       if (this.targetMaterial) {
-        this.targetMaterial.color.set(inside ? 0xffb547 : 0xb9f34a);
-        this.targetMaterial.emissive.set(inside ? 0xffb547 : 0xb9f34a);
+        this.targetMaterial.color.set(inside ? 0xffb547 : 0x69efc3);
+        this.targetMaterial.emissive.set(inside ? 0xffb547 : 0x69efc3);
       }
     }
   }
@@ -1898,7 +2262,10 @@ class ParkingGame {
 
   private updateHUD(now: number) {
     const state = this.state;
-    this.ui.speed.textContent = Math.round(Math.abs(state.speed) * 3.6).toString();
+    const speed = Math.round(Math.abs(state.speed) * 3.6);
+    const speedLabel = speed.toString();
+    if (this.ui.speed.textContent !== speedLabel) this.ui.speed.textContent = speedLabel;
+    if (this.cockpitPresentation) this.cabinDisplay?.update(state.gear, speed);
     this.ui.steering.style.left = `${50 - (state.steer / THREE.MathUtils.degToRad(this.currentCar.maxSteer)) * 48}%`;
     const reversing = this.state.gear === -1;
     const distance = reversing ? this.nearestObstacleDistance() : Infinity;
@@ -1906,12 +2273,15 @@ class ParkingGame {
     const collision = now < this.collisionAlertUntil;
     const sensorVisible = collision || this.rearAlert !== "hidden";
     this.ui.sensor.classList.toggle("visible", sensorVisible);
-    this.ui.sensor.setAttribute("aria-hidden", String(!sensorVisible));
+    if (this.ui.sensor.getAttribute("aria-hidden") !== String(!sensorVisible)) {
+      this.ui.sensor.setAttribute("aria-hidden", String(!sensorVisible));
+    }
     this.ui.sensor.classList.toggle("warning", !collision && this.rearAlert === "warning");
     this.ui.sensor.classList.toggle("danger", collision || this.rearAlert === "danger");
     const sensor = m().hud;
-    this.ui.sensorText.textContent = collision ? m().settings.collision : Number.isFinite(distance)
+    const alertText = collision ? m().settings.collision : Number.isFinite(distance)
       ? `${sensor.sensorRear} · ${distance.toFixed(1)} m` : "";
+    if (this.ui.sensorText.textContent !== alertText) this.ui.sensorText.textContent = alertText;
     if (this.rearAlert !== "hidden" && (this.assists || distance < 1.25)) this.sound.sensor(distance, now);
   }
 
@@ -1951,25 +2321,35 @@ class ParkingGame {
       this.setCarViewVisibility(inCabin);
     }
     this.updateGarageRoofVisibility();
+    this.ui.app.classList.toggle("cabin-instruments", inCabin && this.cameraMode === 3 && innerWidth >= 1000 && !this.demo);
   }
 
   private pollGamepad() {
-    this.gamepadSteer = 0;
-    const gamepad = navigator.getGamepads?.()[0];
-    if (!gamepad) return;
-    const axis = gamepad.axes[0] || 0;
-    if (Math.abs(axis) > .18) {
-      this.gamepadSteer = axis < 0 ? 1 : -1;
+    const gamepad = navigator.getGamepads?.().find(pad => pad && pad.connected !== false);
+    this.gamepadSteer = stickSteering(gamepad?.axes[0] ?? 0);
+    const forward = (gamepad?.buttons[7]?.value ?? 0) > .15;
+    const reverse = (gamepad?.buttons[6]?.value ?? 0) > .15;
+    if (forward !== this.padForward || reverse !== this.padReverse) {
+      this.padForward = forward;
+      this.padReverse = reverse;
+      this.refreshControl("forward");
+      this.refreshControl("reverse");
     }
-    this.controls.forward = (gamepad.buttons[7]?.value ?? 0) > .15;
-    this.controls.reverse = (gamepad.buttons[6]?.value ?? 0) > .15;
+  }
+
+  private updatePixelRatio() {
+    const budget = this.renderOptions === RENDER_OPTIONS.balanced ? this.smoothResolution.pixels : undefined;
+    const ratio = renderPixelRatio(devicePixelRatio, innerWidth, innerHeight, this.renderOptions, budget);
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
   }
 
   private resize = () => {
+    this.advisor.reset();
+    this.refreshQualityUI();
     this.insetRects.clear();
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(renderPixelRatio(devicePixelRatio, innerWidth, innerHeight, this.renderOptions));
+    this.updatePixelRatio();
     this.renderer.setSize(innerWidth, innerHeight);
   };
 }

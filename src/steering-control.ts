@@ -32,3 +32,10 @@ export function directionalSteerAngle(current: number, direction: number, maximu
   const start = current * target < 0 ? 0 : current;
   return start + Math.max(-step, Math.min(step, target - start));
 }
+
+/** Remap the travel outside the stick's dead zone to the full steering range. */
+export function stickSteering(axis: number): number {
+  const dead = .18;
+  if (!Number.isFinite(axis) || Math.abs(axis) <= dead) return 0;
+  return -Math.sign(axis) * Math.min(1, (Math.abs(axis) - dead) / (1 - dead));
+}

@@ -30,6 +30,7 @@
         <span>DRIVE <b>PRACTICE</b></span>
       </header>
 
+      <button id="garage-quality" type="button" aria-controls="settings-dialog"></button>
       <button id="settings-button" class="icon-button settings-button" data-i18n-attr="aria-label:settings.title;title:settings.title" aria-label="设置">⚙</button>
       <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
         <div class="settings-heading"><div><small>DRIVE PRACTICE</small><h2 id="settings-title" data-i18n="settings.title">设置</h2></div><button id="settings-close" class="icon-button" data-i18n-attr="aria-label:settings.close" aria-label="关闭设置">×</button></div>
@@ -52,7 +53,7 @@
         <label class="quality-switch"><span data-i18n="wheel.mode">转向方式</span>
           <select id="steering-mode" class="wheel-mode" data-i18n-attr="aria-label:wheel.mode" aria-label="转向方式">
             <option value="orbit" data-i18n="wheel.orbit">圆周转盘</option>
-            <option value="gesture" data-i18n="wheel.gesture">隐藏光标画圈 · 试验</option>
+            <option value="gesture" data-i18n="wheel.gesture">自由画圈</option>
             <option value="classic" data-i18n="wheel.classic">键盘 A/D · 松开即回正</option>
           </select>
         </label>
@@ -66,18 +67,25 @@
         <label class="quality-switch"><span data-i18n="chrome.quality">画质</span>
           <select id="render-quality" data-i18n-attr="aria-label:chrome.quality" aria-label="画质">
             <option value="balanced" data-i18n="chrome.qualityBalanced">流畅</option>
+            <option value="medium" data-i18n="chrome.qualityMedium">均衡</option>
             <option value="high" data-i18n="chrome.qualityHigh">精细</option>
           </select>
         </label>
+        <div class="quality-advice">
+          <label class="settings-check"><span data-i18n="chrome.qualityHints">根据帧率建议画质</span><input type="checkbox" id="quality-hints" checked></label>
+          <p id="quality-status" class="settings-note"></p>
+          <button id="quality-apply" type="button" hidden></button>
         </div>
-        <div class="settings-section"><h3 data-i18n="settings.controls">操作与说明</h3><p class="settings-note" data-i18n="settings.help">点击方向盘或按 X 接管或松手，Z 回正。打开设置时自动暂停。</p><details class="training-help"><summary data-i18n="settings.wheelHelp">方向盘说明</summary><p id="wheel-range"></p><div class="wheel-gauge-key"><span data-i18n-html="wheel.outerRing"></span><span data-i18n-html="wheel.innerRing"></span></div><p id="wheel-status" class="wheel-status" role="status"></p><p id="wheel-hint" class="wheel-hint"></p><p><span data-i18n="wheel.roadWheel">前轮</span> <b id="road-angle"></b></p></details><details class="training-help"><summary data-i18n="settings.mirrorHelpTitle">后视镜说明</summary><p data-i18n="settings.mirrorHelp"></p></details></div>
+        </div>
+        <p id="quality-reload" class="settings-note" data-i18n="chrome.qualityReload" hidden>抗锯齿设置将在下次加载页面时生效，其他画质选项已应用。</p>
+        <div class="settings-section"><h3 data-i18n="settings.controls">操作与说明</h3><p id="settings-shortcuts" class="settings-note"></p><p class="settings-note" data-i18n="settings.help">点击方向盘或按 X 接管或松手，Z 回正。打开设置时自动暂停。</p><details class="training-help"><summary data-i18n="settings.wheelHelp">方向盘说明</summary><p id="wheel-range"></p><div class="wheel-gauge-key"><span data-i18n-html="wheel.outerRing"></span><span data-i18n-html="wheel.innerRing"></span></div><p id="wheel-status" class="wheel-status" role="status"></p><p id="wheel-hint" class="wheel-hint"></p><p><span data-i18n="wheel.roadWheel">前轮</span> <b id="road-angle"></b></p></details><details class="training-help"><summary data-i18n="settings.mirrorHelpTitle">后视镜说明</summary><p data-i18n="settings.mirrorHelp"></p></details></div>
       </dialog>
 
       <main id="garage-screen" class="screen garage-screen active" data-i18n-attr="aria-label:garage.screen" aria-label="车库">
-        <h1 class="garage-title" data-i18n="garage.eyebrow">拟真驾驶与泊车练习</h1>
+        <h1 class="garage-title" data-i18n="garage.eyebrow">Drive Practice</h1>
         <section class="hero-copy">
-          <h2 data-i18n-html="garage.titleHtml">精准操控，<br /><em>精确入库。</em></h2>
-          <p class="hero-description" data-i18n="garage.description">在停车场和路边练习停车，从容熟悉车辆的运动与视野。</p>
+          <h2 data-i18n-html="garage.titleHtml">倒车入库<br /><em>侧方停车</em></h2>
+          <p class="hero-description" data-i18n="garage.description">选好车位就能开练。想先看一遍怎么停，打开停车指南。</p>
         </section>
 
         <section class="setup-panel glass-panel" data-i18n-attr="aria-label:garage.setup" aria-label="开练设置">
@@ -96,9 +104,20 @@
       </main>
 
       <section id="game-screen" class="screen game-screen" data-i18n-attr="aria-label:hud.run" aria-label="练习中">
+        <aside id="shortcut-strip" class="shortcut-strip"></aside>
         <button id="game-lesson" class="game-lesson" type="button">停车指南</button>
-        <nav id="shortcut-strip" class="shortcut-strip" aria-label="快捷键"></nav>
-        <aside id="lesson-coach" class="lesson-coach" aria-live="polite" hidden><small></small><strong></strong><p></p><div class="lesson-coach-actions"><button id="demo-prev" type="button" hidden></button><button id="demo-play" type="button" hidden></button><button id="demo-next" type="button" hidden></button><button id="lesson-restart" type="button"></button><button id="lesson-exit" type="button"></button></div></aside>
+        <aside id="lesson-coach" class="lesson-coach" hidden>
+          <div aria-live="polite"><small></small><strong></strong><p></p></div>
+          <div id="demo-tools" hidden>
+            <input type="range" id="demo-progress" min="0" max="1000" value="0"/>
+            <div id="demo-options"></div>
+          </div>
+          <div class="lesson-coach-actions">
+            <button id="demo-prev" type="button" hidden></button><button id="demo-play" type="button" hidden></button><button id="demo-next" type="button" hidden></button>
+            <button id="demo-guide" type="button" hidden></button>
+            <button id="lesson-restart" type="button"></button><button id="drill-next" type="button" hidden></button><button id="lesson-exit" type="button"></button>
+          </div>
+        </aside>
 
         <div id="left-mirror" class="side-mirror side-mirror-left" role="group" data-i18n-attr="aria-label:settings.leftMirror" aria-label="左后视镜" aria-hidden="true"><div class="mirror-caption"><span data-i18n="settings.leftMirror">左后视镜</span></div></div>
         <div id="right-mirror" class="side-mirror side-mirror-right" role="group" data-i18n-attr="aria-label:settings.rightMirror" aria-label="右后视镜" aria-hidden="true"><div class="mirror-caption"><span data-i18n="settings.rightMirror">右后视镜</span></div></div>
@@ -154,6 +173,11 @@
           <div class="wheel-readouts"><strong id="wheel-angle">已回正</strong></div>
         </section>
 
+        <aside id="quality-tip" aria-labelledby="quality-tip-title" hidden>
+          <div role="status"><strong id="quality-tip-title"></strong><p id="quality-tip-body"></p></div>
+          <button id="quality-switch-now" type="button"></button>
+          <button id="quality-dismiss" type="button" data-i18n-attr="aria-label:chrome.dismissHint;title:chrome.dismissHint">×</button>
+        </aside>
         <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
         <div id="mobile-controls" class="mobile-controls" data-i18n-attr="aria-label:mobile.controls" aria-label="触控操作">

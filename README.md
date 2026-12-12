@@ -2,63 +2,64 @@
 <!-- Modified for Drive Practice by TK12331; derived from PARK / SHIFT. See NOTICE. -->
 # Drive Practice
 
-**Practice parking in your browser. Connect what you do at the wheel with what you see in the mirrors and where the car goes.**
+[简体中文](README.zh-CN.md) · [Core features](#core-features) · [Parking scenarios](#parking-scenarios) · [Parking guide](#parking-guide) · [Run locally](#run-locally) · [Controls](#controls)
 
-[简体中文](README.zh-CN.md) · [What you can practice](#what-you-can-practice) · [Parking guides](#watch-understand-then-try) · [Get started](#get-started) · [Controls](#controls)
+Drive Practice is a browser-based 3D simulator for reverse bay and parallel parking.
 
-Watched a parking tutorial but still unsure when to turn or straighten the wheel? Think there's room in the mirror, then look from above and discover the car is at the wrong angle?
+## Core features
 
-Drive Practice gives you a place to **watch a demonstration, take the wheel, change viewpoints, and try again from the same position**. Start with reverse bay parking and parallel parking. See how each steering input changes the car's position, and build a feel for its width, rear-wheel path, and the space its front end needs when turning.
-
-![Parking practice with side mirrors, an interactive steering wheel, and an overhead inset](docs/images/readme-practice-en.jpg)
-
-## What you can practice
-
-| What you want to understand | How to explore it |
+| Feature | Use |
 | --- | --- |
-| Where does the car go when I turn the wheel one full turn? | Turn the wheel with a mouse or trackpad and watch how the steering angle changes the car's path. |
-| Will the rear wheel clear the corner of the bay? | Compare the mirrors and overhead inset, using guide lines to understand the rear-wheel path and front-end swing. |
-| When should I steer the other way while parallel parking? | Watch the step-by-step diagrams and 3D demonstration, then practice from the example's starting position. |
-| How do I adjust when the aisle is narrow or other cars are close? | Try restricted space and practice moving forward and back to straighten the car with less room. |
-| What if I turn a little later this time? | Save your position, return to it, and compare the results of different inputs. |
+| Adjustable parking spaces | Judge how much room you need to turn in wide aisles and tighter spaces. |
+| Animated diagrams | Compare the rear wheel’s path with the swing of the front corner to judge when to steer. |
+| 3D demos | Switch from any point in the diagram to the driver’s seat and check the mirrors at that instant. |
+| Guided practice | Repeat a single turn or drive the whole route with prompts. |
+| Checkpoints | Try turning earlier or later from the same starting position. |
+| Camera views | Check your clearance using the side mirrors, rear camera and overhead inset together. |
+| Steering and pedals | Set the wheel angle with a mouse or trackpad. Use pedal mode to control the throttle, brake and gear separately. |
 
-Practice **reverse bay parking and curbside parallel parking**, from roomy spaces to narrow aisles and tight gaps. Parallel parking also offers a **Forward entry** variation: swing into the space going forward, then reverse to adjust.
+![Guided parallel parking with a prompt between the side mirrors](docs/images/readme-practice-en.jpg)
 
-![Choose reverse bay or parallel parking and adjust the available space](docs/images/readme-scenes-en.jpg)
+## Parking scenarios
 
-## Watch, understand, then try
+Choose a scenario and space in the garage, then start free practice or open the parking guide.
 
-### Step-by-step diagrams: know what to do and where to look
+![Garage with reverse bay and parallel parking options and the space selector](docs/images/readme-scenes-en.jpg)
 
-The parking guides break a complete maneuver into manageable steps. Animated diagrams explain **how to steer, where to look, and why the movement works**. Reference points and approximate distances appear directly on the diagram to help you judge positions.
+- **Reverse bay parking** — Clear the corner with the rear wheel while leaving room for the nose to swing out. Restricted space brings the opposite row closer.
+- **Parallel parking** — Reverse between two cars and straighten up along the curb. In normal space, choose **Forward entry** in the guide to pull in nose first and reverse to straighten up.
 
-![Animated parking guide with reference points and step-by-step instructions](docs/images/readme-guide-en.jpg)
+## Parking guide
 
-### 3D demonstrations: see the same move from the driver's seat
+### Trace the turn
 
-Watch the car perform the parking maneuver in the scene. Pause at a step you want to understand, then switch to the driver's seat or overhead view to inspect the front of the car, rear wheels, and nearby vehicles.
+Drag the slider to compare the rear wheel’s path in orange with the front corner’s path in pink. Select **Loop step** and slow down playback to see how each movement of the steering wheel changes the car’s path.
 
-![3D parking demonstration with pause, step controls, and different viewpoints](docs/images/readme-demo-en.jpg)
+![Reverse bay diagram showing the corner, the right rear wheel and the end of the step](docs/images/readme-guide-en.jpg)
 
-### Guided practice: take the wheel yourself
+### Watch in 3D
 
-After watching, try the maneuver yourself with step prompts and a reference path. Work from following the example toward judging when to steer on your own.
+Select **View in 3D** to start from the current point in the diagram. Exiting the demo restores your position, camera and practice progress.
 
-## Connect the view inside with the position outside
+![Parallel parking demo with playback, step and camera controls](docs/images/readme-demo-en.jpg)
 
-Judge the front of the car from the **driver's seat**, watch the gap to the bay lines in the **side mirrors**, and check the whole car's position in the **overhead inset**. Compare these views to understand what a particular mirror view means for the car's actual position.
+### Take the wheel
 
-![Driver's-seat view, side mirrors, and overhead inset showing the same vehicle position](docs/images/readme-cockpit-en.jpg)
+- **Practice this step** starts the selected maneuver with the gear set and the wheel centered.
+- **Practice full route** guides you along the dashed line. Slow down when prompted and stop inside the outline.
+- **Choose your own starting point** with **K**. Press **L** to leave guided practice and return to that spot with the car stopped. Your browser keeps only the latest checkpoint.
 
-## Try different approaches from the same position
+## Driver’s view
 
-Save a **checkpoint** and return whenever you want to try again. Turn earlier, turn later, or use less steering. Watch how the gap between the rear wheel and bay corner changes, and how much room the front of the car needs.
+Press **Tab** for the driver’s seat and **1** for the overhead inset. The car points up in the inset, so left and right match the driver’s view.
 
-Repeating the same maneuver makes the relationship between your inputs and the car's movement easier to understand.
+![Driver’s view with both side mirrors and a live overhead inset](docs/images/readme-cockpit-en.jpg)
 
-## Get started
+Switch between left- and right-hand drive in settings to compare sightlines through the windows and mirrors.
 
-You'll need Git, **Node.js 22.12 or newer**, and a desktop browser with graphics acceleration enabled. Use a mouse or trackpad.
+## Run locally
+
+Install Git and [Node.js](https://nodejs.org/) 22.12 or later, then run these commands in a terminal.
 
 ```sh
 git clone https://github.com/TK12331/drive-practice.git
@@ -67,56 +68,31 @@ npm ci
 npm run dev -- --port 5173 --strictPort
 ```
 
-Open **http://127.0.0.1:5173/**. For your first session, try reverse bay parking in normal space: watch the guide, then follow along. The interface starts in Chinese; select **语言 → English** in Settings to switch languages.
+Open [127.0.0.1:5173](http://127.0.0.1:5173/) in a desktop browser. Press Ctrl+C to stop the server. To start it again, run the last command from the project directory.
 
-### Ask an AI assistant to install it
-
-If your AI coding assistant can use your local terminal, give it this prompt:
-
-```text
-Please help me install and run Drive Practice locally:
-https://github.com/TK12331/drive-practice
-
-Check the current folder first. If the project is already present, preserve local
-changes; otherwise clone it into a new drive-practice folder.
-Read AGENTS.md and README.md. Check Git, Node.js >=22.12, and npm;
-help me install any missing prerequisites from their official sources.
-Run npm ci, then npm test.
-Start npm run dev -- --port 5173 --strictPort; choose an available port if needed.
-Tell me the actual local URL, verification results, and how to stop and restart it.
-Help me select English and open the reverse bay parking guide in normal space
-to begin my first guided practice.
-```
+The default graphics preset is **Smooth**. When you stop, you may see a suggestion based on your frame rate. Quality changes only if you accept. Click the preset in the garage or press **Esc** while driving to adjust graphics, disable suggestions or change language.
 
 ## Controls
 
-Drive with the keyboard, or move your mouse or trackpad in circles to turn the on-screen wheel.
+By default, releasing W or S slows the car to a stop. For mouse steering, follow the rim marker in **Orbit wheel** mode or choose **Free circles** to draw anywhere. Circle clockwise to steer right or counterclockwise to steer left.
 
-<details>
-<summary>Keyboard shortcuts</summary>
-
-| Input | Action |
+| Key | Action |
 | --- | --- |
-| W / ↑, S / ↓ | Drive forward / reverse |
-| A / D or ← / → | Steer left / right; release to center |
+| W / S or ↑ / ↓ | Drive forward / reverse, or accelerate / brake in pedal mode |
+| R | Shift between drive and reverse while stopped in pedal mode |
+| A / D or ← / → | Steer left / right. Release to center |
 | Space | Emergency brake |
-| X or click the wheel | Take or release mouse steering control; move in circles to turn, release control to keep the steering angle |
+| X or click the wheel | Start mouse steering. Toggle again to hold the angle |
 | Z | Center the wheel |
-| Tab | Cycle rear, overhead, and driver's-seat views |
-| Q / E | Look left / right; press the same key to return |
-| 1 | Toggle the overhead inset |
-| 2 | Toggle the center rear camera, shown in reverse gear |
+| Tab | Cycle through chase, overhead and driver views |
+| Q / E | Look left / right. Press again to return |
+| 1 | Toggle overhead inset |
+| 2 | Toggle rear camera, visible in reverse |
 | 3 | Toggle side mirrors |
 | H | Toggle guide lines |
 | K / L | Save / load a checkpoint |
-| Esc | Open / close Settings |
+| Esc | Open or close settings, or exit the demo |
 
-</details>
-
-## Feedback and contributions
-
-Tell us where practice could be clearer: a step where you don't know what to look for, a viewpoint that makes distances hard to judge, or another everyday driving situation you'd like to practice. [Share feedback or an idea](https://github.com/TK12331/drive-practice/issues).
-
-[Contributing](CONTRIBUTING.md) · [Development guide](docs/development.md) · [Changelog](CHANGELOG.md)
+[Report an issue](https://github.com/TK12331/drive-practice/issues) · [Contributing](CONTRIBUTING.md) · [Development guide](docs/development.md) · [Changelog](CHANGELOG.md)
 
 Drive Practice is maintained by [TK12331](https://github.com/TK12331) and builds on [PARK / SHIFT](https://github.com/andreashxc/park-shift-game) by Andrew Manuilov. The project uses the [Apache-2.0 license](LICENSE); see [NOTICE](NOTICE) for attribution and third-party notices.

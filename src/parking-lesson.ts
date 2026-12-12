@@ -11,8 +11,47 @@ export interface ParkingLesson { segments: LessonSegment[]; start: LessonPoint; 
 
 // Three.js +X is the vehicle's left; the plan view must not mirror that side.
 export const LESSON_MAP_X_SCALE = -1;
-/** Demonstrations run twice as fast without changing their physical paths. */
+/** Reference rate for both diagram and 3D playback. */
 export const LESSON_PLAYBACK_SPEED = 2;
+export type PlaybackMode = "route" | "step" | "repeat";
+export interface LessonCursor {
+  step: number;
+  progress: number;
+  playing: boolean;
+  pauseFor: number;
+  rate: number;
+  mode: PlaybackMode;
+}
+
+export function lessonCursor(step = 0): LessonCursor {
+  return { step, progress: 0, playing: false, pauseFor: 0, rate: 1, mode: "route" };
+}
+
+export function togglePlayback(cursor: LessonCursor, lesson: ParkingLesson) {
+  if (!cursor.playing && cursor.progress >= 1) {
+    if (cursor.mode === "route") cursor.step = (cursor.step + 1) % lesson.segments.length;
+    cursor.progress = cursor.pauseFor = 0;
+  }
+  cursor.playing = !cursor.playing;
+}
+
+/** Hold the exact end pose so the driver can inspect it before changing lock or gear. */
+export function advancePlayback(cursor: LessonCursor, lesson: ParkingLesson, dt: number) {
+  if (!cursor.playing) return;
+  if (cursor.progress >= 1) {
+    cursor.pauseFor = Math.max(0, cursor.pauseFor - dt);
+    if (cursor.pauseFor > 0) return;
+    if (cursor.mode === "route" && cursor.step < lesson.segments.length - 1) cursor.step++;
+    else if (cursor.mode !== "repeat") { cursor.playing = false; return; }
+    cursor.progress = 0;
+    return;
+  }
+  cursor.progress = Math.min(1, cursor.progress + dt * LESSON_PLAYBACK_SPEED * cursor.rate / lesson.segments[cursor.step].duration);
+  if (cursor.progress < 1) return;
+  if (cursor.mode === "step" || (cursor.mode === "route" && cursor.step === lesson.segments.length - 1)) {
+    cursor.playing = false;
+  } else cursor.pauseFor = .85;
+}
 
 /** Measurements for the right-side perpendicular example. */
 export function reverseBayReferences(lesson: ParkingLesson, car: { width: number; length: number }, zone: { x: number; z: number; width: number; length: number }) {
@@ -132,6 +171,21 @@ export function sampleLesson(segment: LessonSegment, progress: number): LessonPo
 
 export function lessonDistance(segment: LessonSegment, pose: VehiclePose): number {
   return Math.min(...segment.points.map(point => Math.hypot(point.x - pose.x, point.z - pose.z)));
+}
+
+/** A short correction can start inside the bay. Require actual travel to its own target. */
+export function drillCue(segment: LessonSegment, pose: VehiclePose, speed: number) {
+  const start = segment.points[0], end = segment.points.at(-1)!;
+  const travel = Math.hypot(start.x - end.x, start.z - end.z);
+  const remaining = Math.hypot(pose.x - end.x, pose.z - end.z);
+  const angle = Math.abs(Math.atan2(Math.sin(pose.heading - end.heading), Math.cos(pose.heading - end.heading)));
+  if (remaining <= Math.min(.28, travel * .28)) {
+    if (angle > .12) return "angle";
+    return Math.abs(speed) < .05 ? "complete" : "stop";
+  }
+  if (speed * start.gear < -.08) return "direction";
+  if (remaining < Math.min(.85, travel * .55) && Math.abs(speed) > .05) return "slow";
+  return "drive";
 }
 
 /** Advance only when position and heading match the demonstrated maneuver. */

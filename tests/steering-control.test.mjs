@@ -3,7 +3,15 @@
  * Derived from PARK / SHIFT by Andrew Manuilov; see LICENSE and NOTICE. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SteeringAuthority, directionalSteerAngle } from '../src/steering-control.ts';
+import { SteeringAuthority, directionalSteerAngle, stickSteering } from '../src/steering-control.ts';
+
+test('stick input uses continuous travel outside its dead zone', () => {
+  for (const x of [NaN, 0, .18, -.17]) assert.equal(stickSteering(x), 0);
+  assert.ok(Math.abs(stickSteering(.59) + .5) < 1e-9);
+  assert.ok(stickSteering(-.24) > 0 && stickSteering(-.24) < .1);
+  assert.equal(stickSteering(1), -1);
+  assert.equal(stickSteering(-1), 1);
+});
 
 test('directional controls take over a held mouse wheel and return exactly to center on release', () => {
   const authority = new SteeringAuthority();

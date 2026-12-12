@@ -46,6 +46,13 @@ test('crossing the center dead zone reanchors rather than jumping by 180 degrees
   near(stroke.move(0, -80), 90);
 });
 
+test('a skipped hub sample reanchors visible-pointer steering without a half turn', () => {
+  const orbit = new OrbitStroke();
+  orbit.move(65, 0);
+  near(orbit.move(-65, 0), 0);
+  near(orbit.move(0, -65), 90);
+});
+
 test('regrasping establishes a new hand angle without snapping the wheel', () => {
   const stroke = new OrbitStroke();
   let wheel = 137;

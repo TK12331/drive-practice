@@ -42,6 +42,11 @@ export class SteeringWheelInput {
     private getCurrentRoadAngle: () => number,
     private onLockEscape: () => void = () => {},
   ) {
+    try {
+      const saved = localStorage.getItem("drive-practice-steering");
+      if (saved === "gesture" || saved === "classic") this.mode = saved;
+    } catch { /* Storage unavailable. */ }
+    this.modeSelect.value = this.mode;
     this.wheel.addEventListener("click", (event) => {
       if (event.detail > 0) this.lastPointer = { x: event.clientX, y: event.clientY };
       this.toggle();
@@ -52,6 +57,7 @@ export class SteeringWheelInput {
       this.authority.reset();
       this.angleDegrees = clampWheel(-this.getCurrentRoadAngle() / this.getMaxRoadAngle() * MAX_WHEEL_DEGREES);
       this.mode = this.modeSelect.value as SteeringMode;
+      try { localStorage.setItem("drive-practice-steering", this.mode); } catch { /* Session only. */ }
       this.setStatus();
       this.render();
       this.modeSelect.blur();

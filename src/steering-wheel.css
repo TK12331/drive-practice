@@ -15,7 +15,7 @@
 .steering-wheel { position: absolute; inset: 0; padding: 0; background: transparent; border-radius: 50%; touch-action: none; cursor: grab; }
 .steering-wheel:disabled { cursor: default; }
 .wheel-rotor { display: block; position: absolute; inset: 30px; border: 13px solid #435357; border-radius: 50%; box-shadow: inset 0 0 0 2px #718086, 0 0 0 2px #1e2e32, 0 8px 16px #0005; background: radial-gradient(circle, #0b1517b3, transparent 66%); pointer-events: none; }
-.wheel-marker { position: absolute; width: 12px; height: 15px; top: -14px; left: calc(50% - 6px); background: var(--accent); border-radius: 2px; box-shadow: 0 0 12px #b9f34a33; }
+.wheel-marker { position: absolute; width: 12px; height: 15px; top: -14px; left: calc(50% - 6px); background: var(--accent); border-radius: 2px; box-shadow: 0 0 12px #73efc433; }
 .wheel-spoke { position: absolute; top: calc(50% - 8px); height: 16px; width: 50%; background: linear-gradient(#617175, #3e5055); border: 1px solid #81909366; }
 .wheel-spoke.left { left: 0; transform: rotate(16deg); transform-origin: right; }
 .wheel-spoke.right { right: 0; transform: rotate(-16deg); transform-origin: left; }
@@ -47,7 +47,7 @@
 .wheel-status { min-height: 18px; margin: 10px 0 0; font-size: var(--font-caption); color: var(--muted); }
 .wheel-footer { display: flex; gap: 8px; align-items: center; margin-top: 7px; border-top: 1px solid var(--line); padding-top: 10px; }
 .wheel-hint { flex: 1; white-space: pre-line; color: var(--muted); font-size: var(--font-caption); line-height: 1.8; }
-.wheel-panel.captured { border-color: #b9f34a88; }
+.wheel-panel.captured { border-color: #73efc488; }
 .wheel-panel.captured .steering-wheel { cursor: crosshair; }
 .wheel-panel.captured .wheel-status { color: var(--accent); }
 .wheel-panel.at-limit .wheel-readouts strong { color: var(--warning); }

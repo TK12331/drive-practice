@@ -47,14 +47,15 @@ export class OrbitStroke {
   reset(): void { this.previous = null; }
 
   move(x: number, y: number, deadZone = 24): number {
-    if (Math.hypot(x, y) < deadZone) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) < deadZone) {
       this.reset();
       return 0;
     }
     const angle = Math.atan2(y, x);
     const delta = this.previous === null ? 0 : wrappedAngleDelta(this.previous, angle);
     this.previous = angle;
-    return delta * 180 / Math.PI;
+    // A sparse jump across the hub may have no sample inside the dead zone.
+    return Math.abs(delta) > Math.PI / 2 + 1e-9 ? 0 : delta * 180 / Math.PI;
   }
 }
 
